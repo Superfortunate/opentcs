@@ -1,0 +1,501 @@
+package org.opentcs.adapter.example;
+
+import com.google.inject.assistedinject.Assisted;
+import org.opentcs.adapter.example.netty.handler.ExampleByteToResponseHandler;
+import org.opentcs.adapter.example.netty.handler.ExampleEncodeDecodeHandler;
+import org.opentcs.adapter.network.VehicleClient;
+import org.opentcs.components.kernel.services.PlantModelService;
+import org.opentcs.customizations.kernel.KernelExecutor;
+import org.opentcs.data.model.Point;
+import org.opentcs.data.model.Vehicle;
+import org.opentcs.data.order.DriveOrder;
+import org.opentcs.drivers.vehicle.AdapterCommand;
+import org.opentcs.drivers.vehicle.MovementCommand;
+import org.opentcs.drivers.vehicle.VehicleCommAdapter;
+import org.opentcs.drivers.vehicle.management.VehicleProcessModelTO;
+import org.opentcs.drivers.vehicle.network.Request;
+import org.opentcs.drivers.vehicle.network.Response;
+import org.opentcs.drivers.vehicle.network.ServerChannelManager;
+import org.opentcs.drivers.vehicle.network.VehicleListener;
+import org.opentcs.adapter.example.commands.SetVehiclePositionCommand;
+import org.opentcs.adapter.example.commands.WithdrawOrderCommand;
+import org.opentcs.adapter.example.netty.telegram.request.*;
+import org.opentcs.adapter.example.netty.telegram.response.*;
+import org.opentcs.adapter.network.TelegramUtils;
+import org.opentcs.util.ExplainedBoolean;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import javax.inject.Inject;
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyChangeListener;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static java.util.Objects.requireNonNull;
+
+/**
+ * @author jos
+ * @date 2022/4/7 14:55:01
+ * @description 4G车辆通信适配器
+ */
+
+public class Example4GCommAdapter implements
+                                  VehicleCommAdapter,
+                                  PropertyChangeListener,
+                                  VehicleListener {
+
+    private static final Logger LOG = LoggerFactory.getLogger(Example4GCommAdapter.class);
+    private final ServerChannelManager channelManager;
+    private final PlantModelService plantModelService;
+    private final ScheduledThreadPoolExecutor kernelExecutor;
+    private final ExampleProcessModel processModel;
+    private final Vehicle vehicle;
+    private final AtomicBoolean isConnected;
+    private final AtomicBoolean enabled;
+    private LinkedBlockingQueue<MovementCommand> receiveCommandQueue;
+    private LinkedBlockingQueue<MovementCommand> sentCommandQueue;
+    private LinkedBlockingQueue<AdapterCommand> adapterCommandQueue;
+    private LinkedBlockingQueue<Response> receiveResponseQueue;
+    private DriveOrder driveOrder;
+    private boolean initialized;
+    private volatile boolean hasNewCommand;
+    private volatile Response lastReceiveResponse;
+    private ScheduledFuture<?> cyclicTaskFuture;
+
+    @Inject
+    public Example4GCommAdapter(ServerChannelManager channelManager,
+                                PlantModelService plantModelService,
+                                @KernelExecutor ScheduledThreadPoolExecutor kernelExecutor,
+                                @Assisted Vehicle vehicle) {
+        this.channelManager = requireNonNull(channelManager, "channelManager");
+        this.plantModelService = requireNonNull(plantModelService, "plantModelService");
+        this.kernelExecutor = requireNonNull(kernelExecutor, "kernelExecutor");
+        this.vehicle = requireNonNull(vehicle, "vehicle");
+        this.processModel = new ExampleProcessModel(vehicle);
+        this.enabled = new AtomicBoolean(false);
+        this.isConnected = new AtomicBoolean(false);
+        this.initialized = false;
+        this.driveOrder = null;
+        this.hasNewCommand = false;
+    }
+
+    @Override
+    public void propertyChange(PropertyChangeEvent evt) {
+
+    }
+
+    @Override
+    public void initialize() {
+        if (isInitialized()) {
+            return;
+        }
+        this.receiveCommandQueue = new LinkedBlockingQueue<>(128);
+        this.sentCommandQueue = new LinkedBlockingQueue<>(128);
+        this.adapterCommandQueue = new LinkedBlockingQueue<>(16);
+        this.receiveResponseQueue = new LinkedBlockingQueue<>(16);
+        initialized = true;
+    }
+
+    @Override
+    public boolean isInitialized() {
+        return initialized;
+    }
+
+    @Override
+    public void terminate() {
+        if (!isInitialized()) {
+            return;
+        }
+        disable();
+        this.receiveCommandQueue.clear();
+        this.sentCommandQueue.clear();
+        this.adapterCommandQueue.clear();
+        this.receiveCommandQueue.clear();
+        this.receiveCommandQueue = null;
+        this.sentCommandQueue = null;
+        this.adapterCommandQueue = null;
+        this.receiveResponseQueue = null;
+        initialized = false;
+    }
+
+    @Override
+    public synchronized void enable() {
+        if (!enabled.compareAndSet(false, true)) {
+            return;
+        }
+        this.isConnected.set(false);
+        if (vehicle.getCurrentPosition() != null) {
+            getProcessModel().setVehiclePosition(vehicle.getCurrentPosition().getName());
+        }
+        getProcessModel().setCommAdapterEnabled(true);
+        getProcessModel().setVehicleState(Vehicle.State.OFFLINE);
+        getProcessModel().setCommAdapterConnected(false);
+        channelManager.register(getProcessModel().getAuthKey(), vehicle.getName(), this);
+        // TODO 使用线程池，启用线程
+        this.cyclicTaskFuture = kernelExecutor.scheduleWithFixedDelay(
+                new AdapterCyclicTask(),
+                200,
+                2000,
+                TimeUnit.MILLISECONDS);
+        LOG.info("vehicle {} is enabled", vehicle.getName());
+    }
+
+    @Override
+    public synchronized void disable() {
+        if (!enabled.compareAndSet(true, false)) {
+            return;
+        }
+        // TODO 去除线程池里的线程
+        this.cyclicTaskFuture.cancel(false);
+        this.cyclicTaskFuture = null;
+        channelManager.unregister(getProcessModel().getAuthKey());
+        getProcessModel().setVehicleState(Vehicle.State.UNKNOWN);
+        getProcessModel().setCommAdapterConnected(false);
+        getProcessModel().setCommAdapterEnabled(false);
+        this.isConnected.set(false);
+        LOG.info("vehicle {} is disabled", vehicle.getName());
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return enabled.get();
+    }
+
+    @Nonnull
+    @Override
+    public ExampleProcessModel getProcessModel() {
+        return processModel;
+    }
+
+    @Override
+    public int getCommandQueueCapacity() {
+        return this.receiveCommandQueue.remainingCapacity();
+    }
+
+    @Nonnull
+    @Override
+    public Queue<MovementCommand> getCommandQueue() {
+        return this.receiveCommandQueue;
+    }
+
+    @Override
+    public int getSentQueueCapacity() {
+        return this.sentCommandQueue.remainingCapacity();
+    }
+
+    @Nonnull
+    @Override
+    public Queue<MovementCommand> getSentQueue() {
+        return this.sentCommandQueue;
+    }
+
+    @Override
+    public String getRechargeOperation() {
+        return getProcessModel().getRechargeOperation();
+    }
+
+    @Override
+    public synchronized boolean enqueueCommand(@Nonnull MovementCommand newCommand) {
+        try {
+            if (this.receiveCommandQueue.offer(newCommand)) {
+                getProcessModel().commandEnqueued(newCommand);
+                this.hasNewCommand = true;
+                return true;
+            }
+        } catch (Exception ignored) {
+
+        }
+        return false;
+    }
+
+    @Override
+    public synchronized void clearCommandQueue() {
+        this.hasNewCommand = false;
+        this.receiveCommandQueue.clear();
+        this.sentCommandQueue.clear();
+        this.adapterCommandQueue.offer(new WithdrawOrderCommand());
+    }
+
+    @Nonnull
+    @Override
+    public ExplainedBoolean canProcess(@Nonnull List<String> operations) {
+        Objects.requireNonNull(operations, "operations");
+        return new ExplainedBoolean(true, "this vehicle can do everything");
+    }
+
+    @Override
+    public void processMessage(@Nullable Object message) {
+        if (!(message instanceof String)) {
+            return;
+        }
+        String messageStr = ((String) message).trim();
+        if (messageStr.isEmpty()) {
+            return;
+        }
+        String [] strArrays = messageStr.split(":");
+        if ("setPosition".equals(strArrays[0]) && strArrays.length == 2) {
+            Point point = plantModelService.fetchObject(Point.class, strArrays[1]);
+            adapterCommandQueue.offer(new SetVehiclePositionCommand(vehicle, point));
+        }
+    }
+
+    @Override
+    public DriveOrder getCurrentDriveOrder() {
+        return this.driveOrder;
+    }
+
+    @Override
+    public void setCurrentDriveOrder(DriveOrder currentDriveOrder) {
+        this.driveOrder = currentDriveOrder;
+    }
+
+    @Override
+    public void abortCurrentDriveOrder() {
+        this.driveOrder = null;
+    }
+
+    @Override
+    public void onConnect() {
+        if (isConnected.compareAndSet(false, true)) {
+            LOG.debug("vehicle {} is connected successful", vehicle.getName());
+            getProcessModel().setCommAdapterConnected(true);
+            getProcessModel().setVehicleState(Vehicle.State.IDLE);
+        }
+    }
+
+    @Override
+    public void onDisconnect() {
+        if (isConnected.compareAndSet(true, false)) {
+            LOG.debug("vehicle {} is disconnected", vehicle.getName());
+            getProcessModel().setCommAdapterConnected(false);
+            getProcessModel().setVehicleState(Vehicle.State.OFFLINE);
+        }
+    }
+
+    @Override
+    public void receivedResponse(Response response) {
+        if (lastReceiveResponse != null &&
+                Arrays.equals(lastReceiveResponse.getRawContent(), response.getRawContent())) {
+            return;
+        }
+        if (this.receiveResponseQueue.offer(response)) {
+            lastReceiveResponse = response;
+        }
+    }
+
+    @Override
+    public List<?> getHandlerList(Object param) {
+        VehicleClient client = (VehicleClient) param;
+        return Arrays.asList(new ExampleByteToResponseHandler(vehicle.getName()),
+                new ExampleEncodeDecodeHandler(vehicle.getName(), client));
+    }
+
+    @Nonnull
+    @Override
+    public VehicleProcessModelTO createTransferableProcessModel() {
+        return new VehicleProcessModelTO()
+                .setCommAdapterConnected(isConnected.get())
+                .setCommAdapterEnabled(enabled.get())
+                .setEnergyLevel(getProcessModel().getVehicleEnergyLevel())
+                .setVehicleName(vehicle.getName())
+                .setVehiclePosition(getProcessModel().getVehiclePosition())
+                .setVehicleState(getProcessModel().getVehicleState())
+                .setErrorCode(getProcessModel().getErrorCode());
+    }
+
+    private class AdapterCyclicTask implements Runnable {
+
+        private boolean isNeedFree;
+        // 车辆确认开关，只有按下开关才能发送后面的订单
+        private boolean isSwitchConfirm;
+
+        @Override
+        public void run() {
+
+            isNeedFree = false;
+
+            try {
+                // 处理接收到的车辆通讯的信息
+                handleReceiveResponse();
+
+                // 和车辆断连
+                if (!isConnected.get()) {
+                    LOG.debug("vehicle {} is disconnected, and wait the vehicle connected", vehicle.getName());
+                    return;
+                }
+
+                // 给车辆发送时放点
+                sendVehicleFreePoints();
+
+                channelManager.sendTelegramWithoutFuture(getProcessModel().getAuthKey(), new HeartBeatRequest());
+
+                // 给车辆发送命令
+                sendAdapterCommandsToVehicle();
+
+                // 发送订单所要经过的点的信息
+                sendOrderCommand();
+
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+
+        }
+
+        // 处理收到的车辆数据
+        private void handleReceiveResponse() {
+            for (int i = 0; i < 16 && !receiveResponseQueue.isEmpty(); i++) {
+                Response response = receiveResponseQueue.poll();
+                if (response instanceof HeartBeatResponse) {
+                    processingHeartBeatResponse((HeartBeatResponse) response);
+                } else if (response instanceof VehiclePositionResponse) {
+
+                } else if (response instanceof QueryCurrentOrderResponse) {
+                    isSwitchConfirm = true;
+                }
+            }
+        }
+
+        // 处理车辆的心跳信息包
+        private void processingHeartBeatResponse(HeartBeatResponse response) {
+            String currentPointName = String.valueOf(response.getPointName());
+            Point currentPoint = plantModelService.fetchObject(Point.class, currentPointName);
+            if (Objects.nonNull(currentPoint)) {
+                getProcessModel().setVehiclePosition(currentPoint.getName());
+            }
+            getProcessModel().setVehicleState(TelegramUtils.parsingExampleVehicleState(response.getStatus()));
+            getProcessModel().setVehicleEnergyLevel(response.getElectricity());
+            isNeedFree = isNeedFree || (response.getModel() == 2);
+            MovementCommand cmd = sentCommandQueue.peek();
+            if (Objects.nonNull(cmd) && currentPointName.equals(cmd.getStep().getDestinationPoint().getName())) {
+                LOG.debug("vehicle {} execute the command {} successful", vehicle.getName(), cmd);
+                synchronized (Example4GCommAdapter.this) {
+                    sentCommandQueue.poll();
+                    getProcessModel().commandExecuted(cmd);
+                }
+            }
+        }
+
+        // 给车辆发送释放点信息
+        private void sendVehicleFreePoints() {
+            if (!isNeedFree) {
+                return;
+            }
+            LOG.debug("vehicle {} starts to send free points info", vehicle.getName());
+            Set<Point> freePointSet = plantModelService
+                    .fetchObjects(Point.class, (point) -> Objects.nonNull(point.getProperty("free")));
+            for (Point freePoint : freePointSet) {
+                Response response = sendRequest(new SendFreePointRequest(freePoint));
+                if (Objects.isNull(response)) {
+                    LOG.error("vehicle {} send free point error", vehicle.getName());
+                    return;
+                }
+            }
+            SendFreePointCheckResponse response =
+                    (SendFreePointCheckResponse) sendRequest(new SendFreePointCheckRequest());
+            if (response == null || response.getFreePointNum() != freePointSet.size()) {
+                LOG.error("vehicle {} check free points info error", vehicle.getName());
+            }
+            LOG.debug("vehicle {} has sent free points info finished", vehicle.getName());
+        }
+
+        // 给车辆发送下达的命令信息
+        private void sendAdapterCommandsToVehicle() {
+            while (!adapterCommandQueue.isEmpty()) {
+                AdapterCommand executeCommand = adapterCommandQueue.poll();
+                if (executeCommand instanceof WithdrawOrderCommand) {
+                    Response response = sendRequest(new WithdrawOrderRequest());
+                    isSwitchConfirm = false;
+                    LOG.debug("vehicle {} withdraw order result {}", vehicle.getName(),
+                            Objects.nonNull(response));
+                } else if (executeCommand instanceof SetVehiclePositionCommand) {
+                    // 有执行的订单时，不允许设置位置
+                    if (!sentCommandQueue.isEmpty() || !receiveCommandQueue.isEmpty()) {
+                        LOG.warn("can't set vehicle position while it execute task");
+                        continue;
+                    }
+                    Point point = ((SetVehiclePositionCommand) executeCommand).getPoint();
+                    Response response = sendRequest(new SetVehiclePositionRequest(point));
+                    LOG.debug("set vehicle {} to position {}, and result is {}",
+                            vehicle.getName(),
+                            point.getName(),
+                            Objects.nonNull(response));
+                    getProcessModel().setVehiclePosition(
+                            Objects.nonNull(response) ? point.getName() : null);
+                } else {
+                    LOG.warn("vehicle {} can't execute unknown command", vehicle.getName());
+                }
+            }
+        }
+
+        // 将要走的点路径发送给车辆
+        private void sendOrderCommand() {
+            while (!receiveCommandQueue.isEmpty() && hasNewCommand && isSwitchConfirm) {
+                MovementCommand cmd = receiveCommandQueue.poll();
+                Response response = sendRequest(new SendStepRequest(cmd));
+
+                synchronized (Example4GCommAdapter.this) {
+                    if (response == null) {
+                        LOG.error("vehicle {} send command [src = {}, dest = {}, operation = {}] failed",
+                                vehicle.getName(),
+                                cmd.getStep().getPath().getSourcePoint().getName(),
+                                cmd.getStep().getDestinationPoint().getName(),
+                                cmd.getOperation());
+                        getProcessModel().commandFailed(cmd);
+                        return;
+                    }
+                    sentCommandQueue.add(cmd);
+                    getProcessModel().commandSent(cmd);
+                }
+
+                if (cmd.isFinalMovement()) {
+                    hasNewCommand = false;
+                    SendStepCheckResponse checkResponse = (SendStepCheckResponse) sendRequest(new SendStepCheckRequest());
+                    synchronized (Example4GCommAdapter.this) {
+                        if (checkResponse == null || checkResponse.getStepNum() != sentCommandQueue.size()) {
+                            LOG.error("vehicle {} send step check error", vehicle.getName());
+                            getProcessModel().commandFailed(cmd);
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 向车辆发送数据
+        private Response sendRequest(Request request) {
+            if (!isConnected.get()) {
+                return null;
+            }
+            for (int i = 0; i < 3; i++) {
+                try {
+                    Thread.sleep(50);
+                    Future<Object> future = channelManager.sendTelegram(null, request);
+                    if (future != null) {
+                        Object result = future.get(4, TimeUnit.SECONDS);
+                        if (future.isDone() && (result instanceof Response)) {
+                            Response tempResponse = (Response) result;
+                            if (tempResponse.isCorrectResponse() && tempResponse.requestEquals(request)) {
+                                return tempResponse;
+                            }
+                            LOG.debug("vehicle {} receive error telegram {}", vehicle.getName(),
+                                    tempResponse.getRawContent());
+                        } else {
+                            LOG.error(((RuntimeException) result).getMessage());
+                        }
+                    }
+                } catch (Exception e) {
+                    LOG.debug("vehicle {} send telegram {} failed with {}: {}",
+                            vehicle.getName(),
+                            request.getRawContent(),
+                            e.getClass().getSimpleName(),
+                            e.getMessage());
+                }
+            }
+            return null;
+        }
+    }
+}
