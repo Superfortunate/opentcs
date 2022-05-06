@@ -21,6 +21,7 @@ import org.opentcs.customizations.ApplicationHome;
 import org.opentcs.customizations.kernel.GlobalSyncObject;
 import org.opentcs.customizations.kernel.KernelExecutor;
 import org.opentcs.customizations.kernel.KernelInjectionModule;
+import org.opentcs.data.cache.AreaCache;
 import org.opentcs.drivers.vehicle.VehicleControllerPool;
 import org.opentcs.drivers.vehicle.network.ClientChannelManager;
 import org.opentcs.drivers.vehicle.network.ServerChannelManager;
@@ -98,6 +99,8 @@ public class DefaultKernelInjectionModule
                 .in(Singleton.class);
         bind(LocalKernel.class)
                 .to(StandardKernel.class);
+        bind(AreaCache.class)
+                .in(Singleton.class);
 
         configureKernelStatesDependencies();
         configureKernelStarterDependencies();
