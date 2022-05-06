@@ -7,10 +7,15 @@
  */
 package org.opentcs.kernel.services;
 
+import java.time.Instant;
 import java.util.List;
 import static java.util.Objects.requireNonNull;
+
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import javax.inject.Inject;
+
+import org.opentcs.access.KernelRuntimeException;
 import org.opentcs.components.kernel.services.NotificationService;
 import org.opentcs.customizations.kernel.GlobalSyncObject;
 import org.opentcs.data.notification.UserNotification;
@@ -50,6 +55,14 @@ public class StandardNotificationService
   public List<UserNotification> fetchUserNotifications(Predicate<UserNotification> predicate) {
     synchronized (globalSyncObject) {
       return notificationBuffer.getNotifications(predicate);
+    }
+  }
+
+  @Override
+  public List<UserNotification> fetchUserNotifications(Long time, TimeUnit timeUnit) {
+    synchronized (globalSyncObject) {
+      Instant nowTime = Instant.now().minusMillis(timeUnit.toMillis(time));
+      return notificationBuffer.getNotifications(userNotification -> userNotification.getTimestamp().isAfter(nowTime));
     }
   }
 

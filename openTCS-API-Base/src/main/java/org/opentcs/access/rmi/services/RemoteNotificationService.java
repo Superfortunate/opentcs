@@ -10,6 +10,7 @@ package org.opentcs.access.rmi.services;
 import java.rmi.Remote;
 import java.rmi.RemoteException;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import org.opentcs.access.rmi.ClientID;
 import org.opentcs.components.kernel.services.NotificationService;
@@ -37,6 +38,11 @@ public interface RemoteNotificationService
   List<UserNotification> fetchUserNotifications(ClientID clientId,
                                                 Predicate<UserNotification> predicate)
       throws RemoteException;
+
+  List<UserNotification> fetchUserNotifications(ClientID clientId,
+                                                Long time,
+                                                TimeUnit timeUnit)
+          throws RemoteException;
 
   void publishUserNotification(ClientID clientId, UserNotification notification)
       throws RemoteException;

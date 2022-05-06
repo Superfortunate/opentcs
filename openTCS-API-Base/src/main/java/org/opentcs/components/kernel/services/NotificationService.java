@@ -8,6 +8,7 @@
 package org.opentcs.components.kernel.services;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import org.opentcs.access.KernelRuntimeException;
 import org.opentcs.data.notification.UserNotification;
@@ -28,6 +29,9 @@ public interface NotificationService {
    * @throws KernelRuntimeException In case there is an exception executing this method.
    */
   List<UserNotification> fetchUserNotifications(Predicate<UserNotification> predicate)
+      throws KernelRuntimeException;
+
+  List<UserNotification> fetchUserNotifications(Long time, TimeUnit timeUnit)
       throws KernelRuntimeException;
 
   /**

@@ -15,6 +15,7 @@ import java.util.List;
 import static java.util.Objects.requireNonNull;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import javax.inject.Inject;
 import org.opentcs.access.rmi.ClientID;
@@ -158,6 +159,13 @@ public class StandardRemoteNotificationService
     userManager.verifyCredentials(clientId, UserPermission.READ_DATA);
 
     return notificationService.fetchUserNotifications(predicate);
+  }
+
+  @Override
+  public List<UserNotification> fetchUserNotifications(ClientID clientId, Long time, TimeUnit timeUnit) throws RemoteException {
+    userManager.verifyCredentials(clientId, UserPermission.READ_DATA);
+
+    return notificationService.fetchUserNotifications(time, timeUnit);
   }
 
   @Override
