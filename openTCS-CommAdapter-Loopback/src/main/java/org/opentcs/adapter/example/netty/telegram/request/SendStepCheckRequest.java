@@ -9,9 +9,9 @@ public class SendStepCheckRequest extends Request {
         this(false);
     }
 
-    public SendStepCheckRequest(boolean hasOtherStep) {
+    public SendStepCheckRequest(boolean isContinuousTask) {
         super(ExampleAdapterConstants.EXAMPLE_TELEGRAM_LENGTH);
         this.rawContent[0] = 'm';
-        this.rawContent[1] = (byte) (hasOtherStep ? 1 : 0);
+        this.rawContent[1] = (byte) (isContinuousTask ? 1 : 0);
     }
 }
