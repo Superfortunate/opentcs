@@ -23,11 +23,12 @@ rem XXX Be a bit more clever to find out the name of the JVM runtime.
 set JAVA=java
 
 rem Start kernel
+rem -Djava.util.logging.config.file="%OPENTCS_CONFIGDIR%\logging.config" ^
 %JAVA% -enableassertions ^
     -Dopentcs.base="%OPENTCS_BASE%" ^
     -Dopentcs.home="%OPENTCS_HOME%" ^
     -Dopentcs.cfg4j.reload.interval=10000 ^
-    -Djava.util.logging.config.file="%OPENTCS_CONFIGDIR%\logging.config" ^
+    -Dlogback.configurationFile="%OPENTCS_CONFIGDIR%\logback.xml" ^
     -Djava.security.policy="file:%OPENTCS_CONFIGDIR%\java.policy" ^
     -XX:-OmitStackTraceInFastThrow ^
     -classpath "%OPENTCS_CP%" ^
