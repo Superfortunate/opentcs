@@ -7,9 +7,6 @@
  */
 package org.opentcs.access.rmi.services;
 
-import java.rmi.RemoteException;
-import java.util.Set;
-
 import org.opentcs.access.KernelRuntimeException;
 import org.opentcs.access.to.model.VehicleCreationTO;
 import org.opentcs.components.kernel.services.VehicleService;
@@ -22,7 +19,8 @@ import org.opentcs.drivers.vehicle.VehicleCommAdapterDescription;
 import org.opentcs.drivers.vehicle.management.AttachmentInformation;
 import org.opentcs.drivers.vehicle.management.VehicleProcessModelTO;
 
-import javax.annotation.Nonnull;
+import java.rmi.RemoteException;
+import java.util.Set;
 
 /**
  * The default implementation of the vehicle service.
@@ -42,7 +40,8 @@ class RemoteVehicleServiceProxy
 
         try {
             getRemoteService().attachCommAdapter(getClientId(), ref, description);
-        } catch (RemoteException ex) {
+        }
+        catch (RemoteException ex) {
             throw findSuitableExceptionFor(ex);
         }
     }
@@ -54,7 +53,8 @@ class RemoteVehicleServiceProxy
 
         try {
             getRemoteService().disableCommAdapter(getClientId(), ref);
-        } catch (RemoteException ex) {
+        }
+        catch (RemoteException ex) {
             throw findSuitableExceptionFor(ex);
         }
     }
@@ -66,7 +66,8 @@ class RemoteVehicleServiceProxy
 
         try {
             getRemoteService().enableCommAdapter(getClientId(), ref);
-        } catch (RemoteException ex) {
+        }
+        catch (RemoteException ex) {
             throw findSuitableExceptionFor(ex);
         }
     }
@@ -78,7 +79,8 @@ class RemoteVehicleServiceProxy
 
         try {
             return getRemoteService().fetchAttachmentInformation(getClientId(), ref);
-        } catch (RemoteException ex) {
+        }
+        catch (RemoteException ex) {
             throw findSuitableExceptionFor(ex);
         }
     }
@@ -90,7 +92,8 @@ class RemoteVehicleServiceProxy
 
         try {
             return getRemoteService().fetchProcessModel(getClientId(), ref);
-        } catch (RemoteException ex) {
+        }
+        catch (RemoteException ex) {
             throw findSuitableExceptionFor(ex);
         }
     }
@@ -101,7 +104,8 @@ class RemoteVehicleServiceProxy
 
         try {
             return getRemoteService().fetchProcessModel(getClientId(), vehicleName);
-        } catch (RemoteException ex) {
+        }
+        catch (RemoteException ex) {
             throw findSuitableExceptionFor(ex);
         }
     }
@@ -113,7 +117,8 @@ class RemoteVehicleServiceProxy
 
         try {
             getRemoteService().sendCommAdapterCommand(getClientId(), ref, command);
-        } catch (RemoteException ex) {
+        }
+        catch (RemoteException ex) {
             throw findSuitableExceptionFor(ex);
         }
     }
@@ -125,7 +130,8 @@ class RemoteVehicleServiceProxy
 
         try {
             getRemoteService().sendCommAdapterMessage(getClientId(), ref, message);
-        } catch (RemoteException ex) {
+        }
+        catch (RemoteException ex) {
             throw findSuitableExceptionFor(ex);
         }
     }
@@ -138,7 +144,8 @@ class RemoteVehicleServiceProxy
 
         try {
             getRemoteService().updateVehicleIntegrationLevel(getClientId(), ref, integrationLevel);
-        } catch (RemoteException ex) {
+        }
+        catch (RemoteException ex) {
             throw findSuitableExceptionFor(ex);
         }
     }
@@ -154,7 +161,8 @@ class RemoteVehicleServiceProxy
             getRemoteService().updateVehicleProcessableCategories(getClientId(),
                     ref,
                     processableCategories);
-        } catch (RemoteException ex) {
+        }
+        catch (RemoteException ex) {
             throw findSuitableExceptionFor(ex);
         }
     }
@@ -169,7 +177,8 @@ class RemoteVehicleServiceProxy
             getRemoteService().updateVehicleAllowedOrderTypes(getClientId(),
                     ref,
                     allowedOrderTypes);
-        } catch (RemoteException ex) {
+        }
+        catch (RemoteException ex) {
             throw findSuitableExceptionFor(ex);
         }
     }
@@ -184,7 +193,8 @@ class RemoteVehicleServiceProxy
             getRemoteService().setVehiclePosition(getClientId(),
                     vehicleRef,
                     pointRef);
-        } catch (RemoteException ex) {
+        }
+        catch (RemoteException ex) {
             throw findSuitableExceptionFor(ex);
         }
     }
@@ -195,7 +205,8 @@ class RemoteVehicleServiceProxy
 
         try {
             getRemoteService().addVehicle(getClientId(), ref);
-        } catch (RemoteException ex) {
+        }
+        catch (RemoteException ex) {
             throw findSuitableExceptionFor(ex);
         }
     }
@@ -206,7 +217,8 @@ class RemoteVehicleServiceProxy
 
         try {
             getRemoteService().removeVehicle(getClientId(), ref);
-        } catch (RemoteException ex) {
+        }
+        catch (RemoteException ex) {
             throw findSuitableExceptionFor(ex);
         }
     }
@@ -217,7 +229,8 @@ class RemoteVehicleServiceProxy
 
         try {
             getRemoteService().removeVehicle(getClientId(), vehicleRefName);
-        } catch (RemoteException ex) {
+        }
+        catch (RemoteException ex) {
             throw findSuitableExceptionFor(ex);
         }
     }

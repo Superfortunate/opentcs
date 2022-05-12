@@ -22,8 +22,6 @@ import org.opentcs.drivers.vehicle.management.AttachmentInformation;
 import org.opentcs.drivers.vehicle.management.VehicleProcessModelTO;
 import org.opentcs.util.annotations.ScheduledApiChange;
 
-import javax.annotation.Nonnull;
-
 /**
  * Provides methods concerning {@link Vehicle}s.
  *
