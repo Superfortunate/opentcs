@@ -37,9 +37,10 @@ distributions {
     contents.from {
       project(':openTCS-PlantOverview').ext.collectableDistDir
     }
-    contents.from {
-      project(':openTCS-Documentation').ext.collectableDistDir
-    }
+//    不要编译文档
+//    contents.from {
+//      project(':openTCS-Documentation').ext.collectableDistDir
+//    }
   }
 }
 
@@ -51,7 +52,8 @@ task subDists {
   dependsOn(':openTCS-Kernel:installDist')
   dependsOn(':openTCS-KernelControlCenter:installDist')
   dependsOn(':openTCS-PlantOverview:installDist')
-  dependsOn(':openTCS-Documentation:installDist')
+//    不要编译文档
+//  dependsOn(':openTCS-Documentation:installDist')
 }
 
 task install {
