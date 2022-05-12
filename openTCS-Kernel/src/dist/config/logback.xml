@@ -15,6 +15,7 @@
     <appender name="console" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
             <pattern>${log.pattern}</pattern>
+            <charset>utf-8</charset>
         </encoder>
     </appender>
 
@@ -30,6 +31,7 @@
         </rollingPolicy>
         <encoder>
             <pattern>${file.pattern}</pattern>
+            <charset>utf-8</charset>
         </encoder>
     </appender>
 
@@ -67,6 +69,7 @@
         </rollingPolicy>
         <encoder>
             <pattern>${file.pattern}</pattern>
+            <charset>utf-8</charset>
         </encoder>
     </appender>
 
