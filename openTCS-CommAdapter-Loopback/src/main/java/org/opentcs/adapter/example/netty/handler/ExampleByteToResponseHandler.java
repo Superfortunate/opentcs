@@ -26,7 +26,9 @@ public class ExampleByteToResponseHandler extends ByteToMessageDecoder {
         byte[] receiveData = new byte[ExampleAdapterConstants.EXAMPLE_TELEGRAM_LENGTH];
         in.readBytes(receiveData);
         byte responseType = receiveData[0];
-        LOG.info("vehicle {} receive data {} in ExampleByteToResponseHandler", vehicleName, receiveData);
+        LOG.debug("vehicle {} receive data {} in ExampleByteToResponseHandler",
+                vehicleName,
+                receiveData);
         if (responseType == 'a') {
             out.add(new HeartBeatResponse(receiveData));
         } else if (responseType == 'c') {
