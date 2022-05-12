@@ -1,8 +1,5 @@
 package org.opentcs.drivers.vehicle.network;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.io.Serializable;
 
 public abstract class Telegram implements Serializable {
