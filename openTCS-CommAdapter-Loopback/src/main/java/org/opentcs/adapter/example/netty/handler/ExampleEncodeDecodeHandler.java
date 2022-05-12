@@ -32,13 +32,17 @@ public class ExampleEncodeDecodeHandler extends MessageToMessageCodec<Response, 
 
     @Override
     protected void encode(ChannelHandlerContext ctx, Request msg, List<Object> out) throws Exception {
-        LOG.info("vehicle {} send telegram {} in ExampleEncodeDecodeHandler", vehicleName, msg.getRawContent());
+        LOG.debug("vehicle {} send telegram {} in ExampleEncodeDecodeHandler",
+                vehicleName,
+                msg.getRawContent());
         out.add(Unpooled.wrappedBuffer(msg.getRawContent()));
     }
 
     @Override
     protected void decode(ChannelHandlerContext ctx, Response msg, List<Object> out) throws Exception {
-        LOG.info("vehicle {} receive telegram {} in ExampleEncodeDecodeHandler", vehicleName, msg.getRawContent());
+        LOG.debug("vehicle {} receive telegram {} in ExampleEncodeDecodeHandler",
+                vehicleName,
+                msg.getRawContent());
         if (client.getConnected()) {
             client.writeLock();
             if ((msg instanceof HeartBeatResponse)
