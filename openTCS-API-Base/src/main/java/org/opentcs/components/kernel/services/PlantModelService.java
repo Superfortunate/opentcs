@@ -7,11 +7,13 @@
  */
 package org.opentcs.components.kernel.services;
 
+import java.util.List;
 import java.util.Map;
 import org.opentcs.access.KernelRuntimeException;
 import org.opentcs.access.to.model.PlantModelCreationTO;
 import org.opentcs.data.ObjectExistsException;
 import org.opentcs.data.ObjectUnknownException;
+import org.opentcs.data.cache.AreaCache;
 import org.opentcs.util.annotations.ScheduledApiChange;
 
 /**
@@ -79,4 +81,10 @@ public interface PlantModelService
   @ScheduledApiChange(when = "5.0")
   String getPersistentModelName()
       throws KernelRuntimeException, IllegalStateException;
+
+  AreaCache getAreaCache()
+          throws KernelRuntimeException, IllegalStateException;
+
+  void updateAreaCache(Map<String, List<String>> areaMap)
+          throws KernelRuntimeException, IllegalStateException;
 }

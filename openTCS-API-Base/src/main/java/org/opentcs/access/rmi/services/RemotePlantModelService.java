@@ -9,10 +9,12 @@ package org.opentcs.access.rmi.services;
 
 import java.rmi.Remote;
 import java.rmi.RemoteException;
+import java.util.List;
 import java.util.Map;
 import org.opentcs.access.rmi.ClientID;
 import org.opentcs.access.to.model.PlantModelCreationTO;
 import org.opentcs.components.kernel.services.PlantModelService;
+import org.opentcs.data.cache.AreaCache;
 
 /**
  * Declares the methods provided by the {@link PlantModelService} via RMI.
@@ -50,4 +52,10 @@ public interface RemotePlantModelService
   @Deprecated
   String getPersistentModelName(ClientID clientId)
       throws RemoteException;
+
+  AreaCache getAreaCache(ClientID clientId)
+          throws RemoteException;
+
+  void updateAreaCache(ClientID clientId, Map<String, List<String>> areaMap)
+          throws RemoteException;
 }

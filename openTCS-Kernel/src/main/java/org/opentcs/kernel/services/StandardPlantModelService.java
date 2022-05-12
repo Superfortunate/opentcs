@@ -8,6 +8,8 @@
 package org.opentcs.kernel.services;
 
 import static com.google.common.base.Strings.isNullOrEmpty;
+
+import java.util.List;
 import java.util.Map;
 import static java.util.Objects.requireNonNull;
 import java.util.Set;
@@ -25,6 +27,7 @@ import org.opentcs.customizations.ApplicationEventBus;
 import org.opentcs.customizations.kernel.GlobalSyncObject;
 import org.opentcs.data.ObjectExistsException;
 import org.opentcs.data.ObjectUnknownException;
+import org.opentcs.data.cache.AreaCache;
 import org.opentcs.data.model.TCSResource;
 import org.opentcs.data.model.TCSResourceReference;
 import org.opentcs.data.notification.UserNotification;
@@ -71,6 +74,10 @@ public class StandardPlantModelService
    * The notification service.
    */
   private final NotificationService notificationService;
+  /**
+   * area cache;
+   */
+  private final AreaCache areaCache;
 
   /**
    * Creates a new instance.
@@ -90,7 +97,8 @@ public class StandardPlantModelService
                                    Model model,
                                    ModelPersister modelPersister,
                                    @ApplicationEventBus EventHandler eventHandler,
-                                   NotificationService notificationService) {
+                                   NotificationService notificationService,
+                                   AreaCache areaCache) {
     super(objectService);
     this.kernel = requireNonNull(kernel, "kernel");
     this.globalSyncObject = requireNonNull(globalSyncObject, "globalSyncObject");
@@ -98,6 +106,7 @@ public class StandardPlantModelService
     this.modelPersister = requireNonNull(modelPersister, "modelPersister");
     this.eventHandler = requireNonNull(eventHandler, "eventHandler");
     this.notificationService = requireNonNull(notificationService, "notificationService");
+    this.areaCache = requireNonNull(areaCache, "areaCache");
   }
 
   @Override
@@ -200,6 +209,18 @@ public class StandardPlantModelService
   public String getPersistentModelName()
       throws IllegalStateException {
     return modelPersister.getPersistentModelName().orElse("");
+  }
+
+  @Override
+  public AreaCache getAreaCache()
+          throws KernelRuntimeException, IllegalStateException {
+    return areaCache;
+  }
+
+  @Override
+  public void updateAreaCache(Map<String, List<String>> areaMap)
+          throws KernelRuntimeException, IllegalStateException {
+    areaCache.reloadAreaInfo(areaMap);
   }
 
   /**

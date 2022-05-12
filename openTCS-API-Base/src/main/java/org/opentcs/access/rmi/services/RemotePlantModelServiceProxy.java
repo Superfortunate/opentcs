@@ -8,12 +8,14 @@
 package org.opentcs.access.rmi.services;
 
 import java.rmi.RemoteException;
+import java.util.List;
 import java.util.Map;
 import org.opentcs.access.KernelRuntimeException;
 import org.opentcs.access.to.model.PlantModelCreationTO;
 import org.opentcs.components.kernel.services.PlantModelService;
 import org.opentcs.data.ObjectExistsException;
 import org.opentcs.data.ObjectUnknownException;
+import org.opentcs.data.cache.AreaCache;
 
 /**
  * The default implementation of the plant model service.
@@ -80,6 +82,28 @@ class RemotePlantModelServiceProxy
 
     try {
       return getRemoteService().getPersistentModelName(getClientId());
+    }
+    catch (RemoteException ex) {
+      throw findSuitableExceptionFor(ex);
+    }
+  }
+
+  @Override
+  public AreaCache getAreaCache()
+          throws KernelRuntimeException, IllegalStateException {
+    try {
+      return getRemoteService().getAreaCache(getClientId());
+    }
+    catch (RemoteException ex) {
+      throw findSuitableExceptionFor(ex);
+    }
+  }
+
+  @Override
+  public void updateAreaCache(Map<String, List<String>> areaMap)
+          throws KernelRuntimeException, IllegalStateException {
+    try {
+      getRemoteService().updateAreaCache(getClientId(), areaMap);
     }
     catch (RemoteException ex) {
       throw findSuitableExceptionFor(ex);

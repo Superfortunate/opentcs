@@ -11,6 +11,7 @@ import java.rmi.NotBoundException;
 import java.rmi.RemoteException;
 import java.rmi.registry.Registry;
 import java.rmi.server.UnicastRemoteObject;
+import java.util.List;
 import java.util.Map;
 import static java.util.Objects.requireNonNull;
 import java.util.concurrent.ExecutionException;
@@ -23,6 +24,7 @@ import org.opentcs.access.rmi.services.RemotePlantModelService;
 import org.opentcs.access.to.model.PlantModelCreationTO;
 import org.opentcs.components.kernel.services.PlantModelService;
 import org.opentcs.customizations.kernel.KernelExecutor;
+import org.opentcs.data.cache.AreaCache;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -190,5 +192,21 @@ public class StandardRemotePlantModelService
     userManager.verifyCredentials(clientId, UserPermission.READ_DATA);
 
     return plantModelService.getPersistentModelName();
+  }
+
+  @Override
+  public AreaCache getAreaCache(ClientID clientId)
+          throws RemoteException {
+    userManager.verifyCredentials(clientId, UserPermission.READ_DATA);
+
+    return plantModelService.getAreaCache();
+  }
+
+  @Override
+  public void updateAreaCache(ClientID clientId, Map<String, List<String>> areaMap)
+          throws RemoteException {
+    userManager.verifyCredentials(clientId, UserPermission.READ_DATA);
+
+    plantModelService.updateAreaCache(areaMap);
   }
 }
