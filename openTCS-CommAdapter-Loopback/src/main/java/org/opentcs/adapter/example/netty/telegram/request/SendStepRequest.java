@@ -1,27 +1,32 @@
 package org.opentcs.adapter.example.netty.telegram.request;
 
+import org.opentcs.adapter.example.ExampleAdapterConstants;
+import org.opentcs.adapter.network.TelegramUtils;
 import org.opentcs.data.model.Path;
 import org.opentcs.data.model.Point;
 import org.opentcs.drivers.vehicle.MovementCommand;
 import org.opentcs.drivers.vehicle.network.Request;
-import org.opentcs.adapter.network.TelegramUtils;
-import org.opentcs.adapter.example.ExampleAdapterConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class SendStepRequest extends Request {
-    private static Logger LOG = LoggerFactory.getLogger(SendStepRequest.class);
-    private final Point destinationPoint;
-    private final int direction;
-    private final int id;
-    private final int radius;
-    private final int distance;
-    private final int speed;
-    private final int throttleControl;
-    private final int lidar;
-    private final int camera;
+    private static final Logger LOG = LoggerFactory.getLogger(SendStepRequest.class);
+    private final Point destinationPoint; // 行驶的目标点
+    private final int direction; // 行驶的方式。直行或转弯
+    private final int id; // 转弯的方式
+    private final int radius; // 转弯半径
+    private final int distance; // 转弯距离
+    private final int speed; // 速度
+    private final int throttleControl; // 油门控制
+    private final int lidar; // 雷达的参数
+    private final int camera; // 相机的参数
+    private boolean isResend; // 是否是重发的
 
     public SendStepRequest(MovementCommand cmd) {
+        this(cmd, false);
+    }
+
+    public SendStepRequest(MovementCommand cmd, boolean isResend) {
         super(ExampleAdapterConstants.EXAMPLE_TELEGRAM_LENGTH);
         Path path = cmd.getStep().getPath();
         this.destinationPoint = cmd.getStep().getDestinationPoint();
@@ -33,10 +38,10 @@ public class SendStepRequest extends Request {
         this.rawContent[0] = 'n';
         this.rawContent[1] = (byte) ((pointName >> 8) & 0xff);
         this.rawContent[2] = (byte) (pointName & 0xff);
-        this.rawContent[3] = (byte) ((x < 0 ? 128: 0) + ((absX >> 16) & 0x7f));
+        this.rawContent[3] = (byte) ((x < 0 ? 128 : 0) + ((absX >> 16) & 0x7f));
         this.rawContent[4] = (byte) ((absX >> 8) & 0xff);
         this.rawContent[5] = (byte) (absX & 0xff);
-        this.rawContent[6] = (byte) ((y < 0 ? 128: 0) + ((absY >> 16) & 0x7f));
+        this.rawContent[6] = (byte) ((y < 0 ? 128 : 0) + ((absY >> 16) & 0x7f));
         this.rawContent[7] = (byte) ((absY >> 8) & 0xff);
         this.rawContent[8] = (byte) (absY & 0xff);
         this.id = TelegramUtils.StringToInt(path.getProperty("id"));
@@ -46,11 +51,12 @@ public class SendStepRequest extends Request {
         this.throttleControl = TelegramUtils.StringToInt(path.getProperty("accelerator"));
         this.lidar = TelegramUtils.StringToInt(path.getProperty("lidar"));
         this.camera = TelegramUtils.StringToInt(path.getProperty("camera"));
+        this.isResend = isResend;
         LOG.info(toString());
         if (ExampleAdapterConstants.EXAMPLE_REVERSE_OPERATION.equals(cmd.getFinalOperation())) {
-            this.direction = (this.id == 0? 3: 5);
+            this.direction = (this.id == 0 ? 3 : 5);
         } else {
-            this.direction = (this.id == 0? 1: 2);
+            this.direction = (this.id == 0 ? 1 : 2);
         }
         this.rawContent[10] = (byte) this.direction;
         this.rawContent[11] = (byte) this.id;
@@ -60,6 +66,8 @@ public class SendStepRequest extends Request {
         this.rawContent[15] = (byte) this.throttleControl;
         this.rawContent[16] = (byte) this.lidar;
         this.rawContent[17] = (byte) this.camera;
+        this.rawContent[22] = (byte) (this.isResend ? 1: 0);
+        updateCheckCode();
     }
 
     public Point getDestinationPoint() {
@@ -98,11 +106,21 @@ public class SendStepRequest extends Request {
         return camera;
     }
 
+    public boolean getIsResend() {
+        return isResend;
+    }
+
+    public void setIsResend(boolean isResend) {
+        this.isResend = isResend;
+        this.rawContent[22] = (byte) (this.isResend ? 1: 0);
+        updateCheckCode();
+    }
+
+
     @Override
     public String toString() {
         return "SendStepRequest{" +
-                "destinationPointName=" + destinationPoint.getName() +
-                ", destinationPosition=" + destinationPoint.getPosition() +
+                "destinationPoint=" + destinationPoint +
                 ", direction=" + direction +
                 ", id=" + id +
                 ", radius=" + radius +
@@ -111,6 +129,7 @@ public class SendStepRequest extends Request {
                 ", throttleControl=" + throttleControl +
                 ", lidar=" + lidar +
                 ", camera=" + camera +
+                ", isResend=" + isResend +
                 '}';
     }
 }
