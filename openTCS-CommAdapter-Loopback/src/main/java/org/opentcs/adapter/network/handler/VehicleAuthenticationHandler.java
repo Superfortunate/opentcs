@@ -50,13 +50,13 @@ public class VehicleAuthenticationHandler extends ChannelDuplexHandler {
         ByteBuf buf = (ByteBuf) msg;
         byte[] receiveData = new byte[24];
         buf.readBytes(receiveData);
+        LOG.debug("receive msg {}", receiveData);
         VehicleAuthResponse resp = new VehicleAuthResponse(receiveData);
         if (resp.isCorrectResponse()) {
             String authKey = resp.getAuthKey();
             if (clientMap.containsKey(authKey)) {
                 // TODO: 发送消息给车辆，告诉它已经连上
                 VehicleClient client = clientMap.get(authKey);
-                String vehicleName = client.getVehicleName();
                 client.writeLock();
                 client.setChannel(ctx.channel());
                 client.setConnected(true);
