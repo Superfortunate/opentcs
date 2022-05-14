@@ -26,6 +26,7 @@ public class SendFreePointRequest extends Request {
         this.rawContent[6] = (byte) ((y < 0 ? 128: 0) + ((absY >> 16) & 0x7f));
         this.rawContent[7] = (byte) ((absY >> 8) & 0xff);
         this.rawContent[8] = (byte) (absY & 0xff);
+        updateCheckCode();
     }
 
     public int getPointName() {

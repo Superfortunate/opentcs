@@ -8,9 +8,11 @@ import org.opentcs.drivers.vehicle.network.Response;
 
 public class SendFreePointResponse extends Response {
     private final boolean isCorrect;
+    private final int freePointName;
 
     public SendFreePointResponse(byte[] telegramData) {
         super(telegramData);
+        this.freePointName = ((this.rawContent[1] & 0xff) << 8) | (this.rawContent[2] & 0xff);
         this.isCorrect = (this.rawContent.length == ExampleAdapterConstants.EXAMPLE_TELEGRAM_LENGTH)
                 && (this.rawContent[0] == 'f');
     }
@@ -22,7 +24,11 @@ public class SendFreePointResponse extends Response {
 
     @Override
     public boolean requestEquals(Request request) {
-        return (request instanceof SendFreePointRequest);
+        if (request instanceof SendFreePointRequest) {
+            SendFreePointRequest tempRequest = (SendFreePointRequest) request;
+            return this.freePointName == tempRequest.getPointName();
+        }
+        return false;
     }
 
     @Override
