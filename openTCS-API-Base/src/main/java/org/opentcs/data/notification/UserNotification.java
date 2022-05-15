@@ -149,6 +149,10 @@ public class UserNotification
     /**
      * Marks important content the user should not miss.
      */
-    IMPORTANT
+    IMPORTANT,
+    /**
+     * Vehicle entry and exit control area Notification
+     */
+    PASSAGE,
   }
 }
