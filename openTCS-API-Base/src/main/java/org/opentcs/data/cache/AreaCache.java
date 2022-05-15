@@ -3,6 +3,7 @@ package org.opentcs.data.cache;
 import org.opentcs.components.Lifecycle;
 import org.opentcs.data.model.Point;
 
+import javax.annotation.Nonnull;
 import java.io.Serializable;
 import java.util.*;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
@@ -44,7 +45,7 @@ public class AreaCache implements Lifecycle, Serializable {
         this.areaPointCollectionMap = null;
     }
 
-    public void reloadAreaInfo(Map<String, List<String>> areaMap) {
+    public void reloadAreaInfo(@Nonnull Map<String, List<String>> areaMap) {
         lock.writeLock().lock();
         this.pointAreaMap.clear();
         this.areaPointCollectionMap.clear();
@@ -63,6 +64,9 @@ public class AreaCache implements Lifecycle, Serializable {
     }
 
     public boolean isAreaPoint(String pointName) {
+        if (Objects.isNull(pointName)) {
+            return false;
+        }
         boolean result = false;
         lock.readLock().lock();
         result = this.pointAreaMap.get(pointName) != null;
@@ -78,6 +82,9 @@ public class AreaCache implements Lifecycle, Serializable {
     }
 
     public String getAreaCode(String pointName) {
+        if (Objects.isNull(pointName)) {
+            return null;
+        }
         String result = null;
         lock.readLock().lock();
         result = this.pointAreaMap.get(pointName);
@@ -86,13 +93,14 @@ public class AreaCache implements Lifecycle, Serializable {
     }
 
     public Set<String> getAreaPoints(String areaCode) {
-        if (areaCode == null) {
-            return null;
+        if (Objects.isNull(areaCode)) {
+            return new HashSet<>();
         }
         lock.readLock().lock();
         try {
             return this.areaPointCollectionMap.get(areaCode);
-        } finally {
+        }
+        finally {
             lock.readLock().unlock();
         }
     }
