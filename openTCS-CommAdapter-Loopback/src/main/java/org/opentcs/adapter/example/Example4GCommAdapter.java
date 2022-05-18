@@ -71,7 +71,6 @@ public class Example4GCommAdapter implements
     private LinkedBlockingQueue<Response> receiveResponseQueue;
     private DriveOrder driveOrder;
     private boolean initialized;
-    private volatile boolean hasNewCommand;
     private volatile Response lastReceiveResponse;
     private ScheduledFuture<?> cyclicTaskFuture;
 
@@ -89,7 +88,6 @@ public class Example4GCommAdapter implements
         this.isConnected = new AtomicBoolean(false);
         this.initialized = false;
         this.driveOrder = null;
-        this.hasNewCommand = false;
     }
 
     @Override
@@ -210,7 +208,6 @@ public class Example4GCommAdapter implements
         try {
             if (this.receiveCommandQueue.offer(newCommand)) {
                 getProcessModel().commandEnqueued(newCommand);
-                this.hasNewCommand = true;
                 return true;
             }
         } catch (Exception ignored) {
@@ -221,7 +218,6 @@ public class Example4GCommAdapter implements
 
     @Override
     public synchronized void clearCommandQueue() {
-        this.hasNewCommand = false;
         this.receiveCommandQueue.clear();
         this.sentCommandQueue.clear();
         this.adapterCommandQueue.offer(new WithdrawOrderCommand());
@@ -459,7 +455,16 @@ public class Example4GCommAdapter implements
 
         // 将要走的点路径发送给车辆
         private void sendOrderCommand() {
-            while (!receiveCommandQueue.isEmpty() && hasNewCommand && isSwitchConfirm) {
+            if (receiveCommandQueue.isEmpty() || !isSwitchConfirm || !sentCommandQueue.isEmpty()) {
+                return;
+            }
+
+            boolean isPauseSendStep = false; // 是否暂停此次发送
+
+            while (!receiveCommandQueue.isEmpty()
+                    && sentCommandQueue.remainingCapacity() > 0
+                    && isSwitchConfirm
+                    && !isPauseSendStep) {
                 MovementCommand cmd = receiveCommandQueue.poll();
                 Response response = sendRequest(new SendStepRequest(cmd));
 
@@ -481,9 +486,11 @@ public class Example4GCommAdapter implements
                     getProcessModel().commandSent(cmd);
                 }
 
-                if (cmd.isFinalMovement()) {
-                    hasNewCommand = false;
-                    SendStepCheckResponse checkResponse = (SendStepCheckResponse) sendRequest(new SendStepCheckRequest());
+                isPauseSendStep = receiveCommandQueue.isEmpty() || sentCommandQueue.remainingCapacity() <= 0;
+
+                if (isPauseSendStep) {
+                    SendStepCheckResponse checkResponse =
+                            (SendStepCheckResponse) sendRequest(new SendStepCheckRequest(isContinuousTask));
                     synchronized (Example4GCommAdapter.this) {
                         if (checkResponse == null || checkResponse.getStepNum() != sentCommandQueue.size()) {
                             LOG.error("vehicle {} send step check error", vehicle.getName());
