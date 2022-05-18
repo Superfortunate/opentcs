@@ -271,6 +271,10 @@ public class Example4GCommAdapter implements
             LOG.debug("vehicle {} is connected successful", vehicle.getName());
             getProcessModel().setCommAdapterConnected(true);
             getProcessModel().setVehicleState(Vehicle.State.IDLE);
+            getProcessModel().publishUserNotification(new UserNotification(
+                    vehicle.getName(),
+                    "online",
+                    UserNotification.Level.INFORMATIONAL));
         }
     }
 
@@ -280,6 +284,10 @@ public class Example4GCommAdapter implements
             LOG.debug("vehicle {} is disconnected", vehicle.getName());
             getProcessModel().setCommAdapterConnected(false);
             getProcessModel().setVehicleState(Vehicle.State.OFFLINE);
+            getProcessModel().publishUserNotification(new UserNotification(
+                    vehicle.getName(),
+                    "0x0001",
+                    UserNotification.Level.IMPORTANT));
         }
     }
 
@@ -398,6 +406,11 @@ public class Example4GCommAdapter implements
                 Response response = sendRequest(new SendFreePointRequest(freePoint));
                 if (Objects.isNull(response)) {
                     LOG.error("vehicle {} send free point error", vehicle.getName());
+                    getProcessModel().publishUserNotification(new UserNotification(
+                            vehicle.getName(),
+                            "0x0002",
+                            UserNotification.Level.IMPORTANT
+                    ));
                     return;
                 }
             }
@@ -405,6 +418,12 @@ public class Example4GCommAdapter implements
                     (SendFreePointCheckResponse) sendRequest(new SendFreePointCheckRequest());
             if (response == null || response.getFreePointNum() != freePointSet.size()) {
                 LOG.error("vehicle {} check free points info error", vehicle.getName());
+                getProcessModel().publishUserNotification(new UserNotification(
+                        vehicle.getName(),
+                        "0x0003",
+                        UserNotification.Level.IMPORTANT
+                ));
+                return;
             }
             LOG.debug("vehicle {} has sent free points info finished", vehicle.getName());
         }
@@ -452,6 +471,10 @@ public class Example4GCommAdapter implements
                                 cmd.getStep().getDestinationPoint().getName(),
                                 cmd.getOperation());
                         getProcessModel().commandFailed(cmd);
+                        getProcessModel().publishUserNotification(new UserNotification(
+                                vehicle.getName(),
+                                "0x0004",
+                                UserNotification.Level.IMPORTANT));
                         return;
                     }
                     sentCommandQueue.add(cmd);
@@ -465,6 +488,10 @@ public class Example4GCommAdapter implements
                         if (checkResponse == null || checkResponse.getStepNum() != sentCommandQueue.size()) {
                             LOG.error("vehicle {} send step check error", vehicle.getName());
                             getProcessModel().commandFailed(cmd);
+                            getProcessModel().publishUserNotification(new UserNotification(
+                                    vehicle.getName(),
+                                    "0x0005",
+                                    UserNotification.Level.IMPORTANT));
                             return;
                         }
                     }
