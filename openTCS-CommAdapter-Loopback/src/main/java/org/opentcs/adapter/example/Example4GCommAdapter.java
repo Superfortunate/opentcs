@@ -53,8 +53,11 @@ public class Example4GCommAdapter implements
                                   VehicleCommAdapter,
                                   PropertyChangeListener,
                                   VehicleListener {
-
     private static final Logger LOG = LoggerFactory.getLogger(Example4GCommAdapter.class);
+    private static final Integer RECEIVE_COMMAND_QUEUE_CAPACITY = 16;
+    private static final Integer SENT_COMMAND_QUEUE_CAPACITY = 16;
+    private static final Integer ADAPTER_COMMAND_QUEUE_CAPACITY = 16;
+    private static final Integer RECEIVE_RESPONSE_QUEUE_CAPACITY = 16;
     private final ServerChannelManager channelManager;
     private final PlantModelService plantModelService;
     private final ScheduledThreadPoolExecutor kernelExecutor;
@@ -99,10 +102,10 @@ public class Example4GCommAdapter implements
         if (isInitialized()) {
             return;
         }
-        this.receiveCommandQueue = new LinkedBlockingQueue<>(128);
-        this.sentCommandQueue = new LinkedBlockingQueue<>(128);
-        this.adapterCommandQueue = new LinkedBlockingQueue<>(16);
-        this.receiveResponseQueue = new LinkedBlockingQueue<>(16);
+        this.receiveCommandQueue = new LinkedBlockingQueue<>(RECEIVE_COMMAND_QUEUE_CAPACITY);
+        this.sentCommandQueue = new LinkedBlockingQueue<>(SENT_COMMAND_QUEUE_CAPACITY);
+        this.adapterCommandQueue = new LinkedBlockingQueue<>(ADAPTER_COMMAND_QUEUE_CAPACITY);
+        this.receiveResponseQueue = new LinkedBlockingQueue<>(RECEIVE_RESPONSE_QUEUE_CAPACITY);
         initialized = true;
     }
 
@@ -179,7 +182,7 @@ public class Example4GCommAdapter implements
 
     @Override
     public int getCommandQueueCapacity() {
-        return this.receiveCommandQueue.remainingCapacity();
+        return RECEIVE_COMMAND_QUEUE_CAPACITY;
     }
 
     @Nonnull
@@ -190,7 +193,7 @@ public class Example4GCommAdapter implements
 
     @Override
     public int getSentQueueCapacity() {
-        return this.sentCommandQueue.remainingCapacity();
+        return SENT_COMMAND_QUEUE_CAPACITY;
     }
 
     @Nonnull
