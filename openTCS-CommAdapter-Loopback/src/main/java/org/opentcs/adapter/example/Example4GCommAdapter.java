@@ -1,13 +1,19 @@
 package org.opentcs.adapter.example;
 
 import com.google.inject.assistedinject.Assisted;
+import org.opentcs.adapter.example.commands.SetVehiclePositionCommand;
+import org.opentcs.adapter.example.commands.WithdrawOrderCommand;
 import org.opentcs.adapter.example.netty.handler.ExampleByteToResponseHandler;
 import org.opentcs.adapter.example.netty.handler.ExampleEncodeDecodeHandler;
+import org.opentcs.adapter.example.netty.telegram.request.*;
+import org.opentcs.adapter.example.netty.telegram.response.*;
+import org.opentcs.adapter.network.TelegramUtils;
 import org.opentcs.adapter.network.VehicleClient;
 import org.opentcs.components.kernel.services.PlantModelService;
 import org.opentcs.customizations.kernel.KernelExecutor;
 import org.opentcs.data.model.Point;
 import org.opentcs.data.model.Vehicle;
+import org.opentcs.data.notification.UserNotification;
 import org.opentcs.data.order.DriveOrder;
 import org.opentcs.drivers.vehicle.AdapterCommand;
 import org.opentcs.drivers.vehicle.MovementCommand;
