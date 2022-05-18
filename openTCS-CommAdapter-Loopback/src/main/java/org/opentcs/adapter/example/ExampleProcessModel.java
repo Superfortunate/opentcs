@@ -29,7 +29,7 @@ public class ExampleProcessModel extends VehicleProcessModel {
         this.rechargeOperation = ExampleAdapterConstants.EXAMPLE_RECHARGE_OPERATION;
         this.loadOperation = ExampleAdapterConstants.EXAMPLE_LOAD_OPERATION;
         this.unloadOperation = ExampleAdapterConstants.EXAMPLE_UNLOAD_OPERATION;
-        this.authKey = properties.getOrDefault("key", "default");
+        this.authKey = properties.getOrDefault("auth", "default");
         this.ip = properties.getOrDefault("ip", "127.0.0.1");
         this.port = Integer.parseInt(properties.getOrDefault("port", "4005"));
         this.operatingTime = 2000;
