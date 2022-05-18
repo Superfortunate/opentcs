@@ -133,40 +133,38 @@ public class Example4GCommAdapter implements
 
     @Override
     public synchronized void enable() {
-        if (!enabled.compareAndSet(false, true)) {
-            return;
+        if (enabled.compareAndSet(false, true)) {
+            this.isConnected.set(false);
+            if (vehicle.getCurrentPosition() != null) {
+                getProcessModel().setVehiclePosition(vehicle.getCurrentPosition().getName());
+            }
+            getProcessModel().setCommAdapterEnabled(true);
+            getProcessModel().setVehicleState(Vehicle.State.OFFLINE);
+            getProcessModel().setCommAdapterConnected(false);
+            channelManager.register(getProcessModel().getAuthKey(), vehicle.getName(), this);
+            // TODO 使用线程池，启用线程
+            this.cyclicTaskFuture = kernelExecutor.scheduleWithFixedDelay(
+                    new AdapterCyclicTask(),
+                    200,
+                    2000,
+                    TimeUnit.MILLISECONDS);
+            LOG.info("vehicle {} is enabled", vehicle.getName());
         }
-        this.isConnected.set(false);
-        if (vehicle.getCurrentPosition() != null) {
-            getProcessModel().setVehiclePosition(vehicle.getCurrentPosition().getName());
-        }
-        getProcessModel().setCommAdapterEnabled(true);
-        getProcessModel().setVehicleState(Vehicle.State.OFFLINE);
-        getProcessModel().setCommAdapterConnected(false);
-        channelManager.register(getProcessModel().getAuthKey(), vehicle.getName(), this);
-        // TODO 使用线程池，启用线程
-        this.cyclicTaskFuture = kernelExecutor.scheduleWithFixedDelay(
-                new AdapterCyclicTask(),
-                200,
-                2000,
-                TimeUnit.MILLISECONDS);
-        LOG.info("vehicle {} is enabled", vehicle.getName());
     }
 
     @Override
     public synchronized void disable() {
-        if (!enabled.compareAndSet(true, false)) {
-            return;
+        if (enabled.compareAndSet(true, false)) {
+            // TODO 去除线程池里的线程
+            this.cyclicTaskFuture.cancel(false);
+            this.cyclicTaskFuture = null;
+            channelManager.unregister(getProcessModel().getAuthKey());
+            getProcessModel().setVehicleState(Vehicle.State.UNKNOWN);
+            getProcessModel().setCommAdapterConnected(false);
+            getProcessModel().setCommAdapterEnabled(false);
+            this.isConnected.set(false);
+            LOG.info("vehicle {} is disabled", vehicle.getName());
         }
-        // TODO 去除线程池里的线程
-        this.cyclicTaskFuture.cancel(false);
-        this.cyclicTaskFuture = null;
-        channelManager.unregister(getProcessModel().getAuthKey());
-        getProcessModel().setVehicleState(Vehicle.State.UNKNOWN);
-        getProcessModel().setCommAdapterConnected(false);
-        getProcessModel().setCommAdapterEnabled(false);
-        this.isConnected.set(false);
-        LOG.info("vehicle {} is disabled", vehicle.getName());
     }
 
     @Override
