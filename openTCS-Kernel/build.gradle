@@ -51,7 +51,7 @@ task release {
 }
 
 run {
-  systemProperties(['java.util.logging.config.file':'./config/logging.config',\
+  systemProperties(['logback.configurationFile':'./config/logback.xml',\
                     'java.security.policy':'file:./config/java.policy',\
                     'opentcs.base':'.',\
                     'opentcs.home':'.',\
