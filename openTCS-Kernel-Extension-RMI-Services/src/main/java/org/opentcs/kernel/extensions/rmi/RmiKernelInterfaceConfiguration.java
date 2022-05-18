@@ -100,4 +100,11 @@ public interface RmiKernelInterfaceConfiguration {
       description = "Whether to use SSL to encrypt connections.",
       orderKey = "0_address_11")
   boolean useSsl();
+
+  // rmi的基础tcp端口
+  @ConfigurationEntry(
+          type = "Integer",
+          description = "The TCP base port of the remote service.",
+          orderKey = "0_address_12")
+  int remoteServiceBasePort();
 }

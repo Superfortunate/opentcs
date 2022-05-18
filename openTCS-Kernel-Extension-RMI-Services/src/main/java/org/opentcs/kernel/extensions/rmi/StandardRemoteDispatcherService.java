@@ -114,7 +114,7 @@ public class StandardRemoteDispatcherService
     try {
       LOG.debug("Exporting proxy...");
       UnicastRemoteObject.exportObject(this,
-                                       configuration.remoteDispatcherServicePort(),
+                                       configuration.remoteServiceBasePort() + 9,
                                        socketFactoryProvider.getClientSocketFactory(),
                                        socketFactoryProvider.getServerSocketFactory());
       LOG.debug("Binding instance with RMI registry...");

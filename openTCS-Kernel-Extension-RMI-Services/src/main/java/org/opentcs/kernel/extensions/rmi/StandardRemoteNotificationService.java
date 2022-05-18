@@ -115,7 +115,7 @@ public class StandardRemoteNotificationService
     try {
       LOG.debug("Exporting proxy...");
       UnicastRemoteObject.exportObject(this,
-                                       configuration.remoteNotificationServicePort(),
+                                       configuration.remoteServiceBasePort() + 6,
                                        socketFactoryProvider.getClientSocketFactory(),
                                        socketFactoryProvider.getServerSocketFactory());
       LOG.debug("Binding instance with RMI registry...");

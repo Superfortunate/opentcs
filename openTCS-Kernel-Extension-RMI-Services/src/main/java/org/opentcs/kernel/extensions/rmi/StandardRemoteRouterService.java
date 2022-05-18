@@ -113,7 +113,7 @@ public class StandardRemoteRouterService
     try {
       LOG.debug("Exporting proxy...");
       UnicastRemoteObject.exportObject(this,
-                                       configuration.remoteRouterServicePort(),
+                                       configuration.remoteServiceBasePort() + 8,
                                        socketFactoryProvider.getClientSocketFactory(),
                                        socketFactoryProvider.getServerSocketFactory());
       LOG.debug("Binding instance with RMI registry...");

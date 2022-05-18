@@ -127,7 +127,7 @@ public class StandardRemoteKernelClientPortal
     try {
       LOG.debug("Exporting proxy...");
       UnicastRemoteObject.exportObject(this,
-                                       configuration.remoteKernelServicePortalPort(),
+                                       configuration.remoteServiceBasePort() + 2,
                                        socketFactoryProvider.getClientSocketFactory(),
                                        socketFactoryProvider.getServerSocketFactory());
       LOG.debug("Binding instance with RMI registry...");

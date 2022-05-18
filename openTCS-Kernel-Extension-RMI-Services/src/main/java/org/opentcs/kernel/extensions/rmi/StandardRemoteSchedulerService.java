@@ -102,7 +102,7 @@ public class StandardRemoteSchedulerService
     try {
       LOG.debug("Exporting proxy...");
       UnicastRemoteObject.exportObject(this,
-                                       configuration.remoteSchedulerServicePort(),
+                                       configuration.remoteServiceBasePort() + 7,
                                        socketFactoryProvider.getClientSocketFactory(),
                                        socketFactoryProvider.getServerSocketFactory());
       LOG.debug("Binding instance with RMI registry...");

@@ -117,7 +117,7 @@ public class StandardRemoteTransportOrderService
     try {
       LOG.debug("Exporting proxy...");
       UnicastRemoteObject.exportObject(this,
-                                       configuration.remoteTransportOrderServicePort(),
+                                       configuration.remoteServiceBasePort() + 4,
                                        socketFactoryProvider.getClientSocketFactory(),
                                        socketFactoryProvider.getServerSocketFactory());
       LOG.debug("Binding instance with RMI registry...");

@@ -115,7 +115,8 @@ public class StandardRemoteVehicleService extends StandardRemoteTCSObjectService
         // Export this instance via RMI.
         try {
             LOG.debug("Exporting proxy...");
-            UnicastRemoteObject.exportObject(this, configuration.remoteVehicleServicePort(), socketFactoryProvider.getClientSocketFactory(), socketFactoryProvider.getServerSocketFactory());
+            UnicastRemoteObject.exportObject(this, configuration.remoteServiceBasePort() + 5,
+                    socketFactoryProvider.getClientSocketFactory(), socketFactoryProvider.getServerSocketFactory());
             LOG.debug("Binding instance with RMI registry...");
             rmiRegistry.rebind(RegistrationName.REMOTE_VEHICLE_SERVICE, this);
         } catch (RemoteException exc) {
