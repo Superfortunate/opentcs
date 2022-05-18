@@ -15,7 +15,6 @@ import javax.inject.Inject;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -125,7 +124,7 @@ public class DefaultClientChannelManager implements ClientChannelManager {
     }
 
     @Override
-    public Future<Object> sendTelegram(String vehicleName, Request request) {
+    public Promise<Object> sendTelegram(String vehicleName, Request request) {
         VehicleClient client = clientMap.get(vehicleName);
         if (client != null) {
             client.writeLock();
