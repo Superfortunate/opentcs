@@ -99,8 +99,9 @@ public class DefaultKernelInjectionModule
                 .in(Singleton.class);
         bind(LocalKernel.class)
                 .to(StandardKernel.class);
-        bind(AreaCache.class)
-                .in(Singleton.class);
+
+        // 添加管制区域的控制类
+        bind(AreaCache.class).in(Singleton.class);
 
         configureKernelStatesDependencies();
         configureKernelStarterDependencies();
