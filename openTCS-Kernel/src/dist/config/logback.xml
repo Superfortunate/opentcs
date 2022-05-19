@@ -33,6 +33,14 @@
             <pattern>${file.pattern}</pattern>
             <charset>utf-8</charset>
         </encoder>
+        <filter class="ch.qos.logback.classic.filter.LevelFilter">
+            <!-- 过滤的级别 -->
+            <level>INFO</level>
+            <!-- 匹配时的操作：接收（记录） -->
+            <onMatch>ACCEPT</onMatch>
+            <!-- 不匹配时的操作：拒绝（不记录） -->
+            <onMismatch>DENY</onMismatch>
+        </filter>
     </appender>
 
     <!-- 系统错误日志输出-->
@@ -63,7 +71,7 @@
         <file>${log.path}/adapter/adapter-debug.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
             <!-- 按天回滚 daily -->
-            <fileNamePattern>${log.path}/adapter-debug.%d{yyyy-MM-dd.HH}.log</fileNamePattern>
+            <fileNamePattern>${log.path}/adapter/adapter-debug.%d{yyyy-MM-dd.HH}.log</fileNamePattern>
             <!-- 日志最大的历史 3天 -->
             <maxHistory>72</maxHistory>
         </rollingPolicy>
@@ -72,29 +80,6 @@
             <charset>utf-8</charset>
         </encoder>
     </appender>
-
-    <!-- 用户访问日志输出  -->
-    <!--<appender name="sys-user" class="ch.qos.logback.core.rolling.RollingFileAppender">-->
-    <!--    <file>${log.path}/sys-user.log</file>-->
-    <!--    <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">-->
-    <!--        &lt;!&ndash; 按天回滚 daily &ndash;&gt;-->
-    <!--        <fileNamePattern>${log.path}/sys-user.%d{yyyy-MM-dd}.log</fileNamePattern>-->
-    <!--        &lt;!&ndash; 日志最大的历史 60天 &ndash;&gt;-->
-    <!--        <maxHistory>60</maxHistory>-->
-    <!--    </rollingPolicy>-->
-    <!--    <encoder>-->
-    <!--        <pattern>${log.pattern}</pattern>-->
-    <!--    </encoder>-->
-    <!--</appender>-->
-
-    <!-- 系统模块日志级别控制  -->
-    <!--<logger name="com.ruoyi" level="info"/>-->
-    <!-- Spring日志级别控制  -->
-    <!--<logger name="org.springframework" level="warn"/>-->
-
-    <!--    <root level="info">-->
-    <!--        <appender-ref ref="console"/>-->
-    <!--    </root>-->
 
     <!--系统操作日志-->
     <root level="info">
@@ -106,9 +91,4 @@
     <logger name="org.opentcs.adapter" level="debug">
         <appender-ref ref="adapter_debug"/>
     </logger>
-
-    <!--&lt;!&ndash;系统用户操作日志&ndash;&gt;-->
-    <!--<logger name="sys-user" level="info">-->
-    <!--    <appender-ref ref="sys-user"/>-->
-    <!--</logger>-->
-</configuration> 
+</configuration>
