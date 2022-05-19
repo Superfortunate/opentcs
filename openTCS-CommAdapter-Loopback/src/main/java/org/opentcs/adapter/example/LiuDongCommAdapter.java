@@ -422,15 +422,18 @@ public class LiuDongCommAdapter implements
                 return;
             }
             LOG.debug("vehicle {} starts to send free points info", vehicle.getName());
-            Set<Point> freePointSet = plantModelService
-                    .fetchObjects(Point.class, (point) -> Objects.nonNull(point.getProperty("free")));
-            for (Point freePoint : freePointSet) {
+            List<Point> freePointList = plantModelService
+                    .fetchObjects(Point.class)
+                    .stream()
+                    .filter(point -> point.getProperty("free") != null)
+                    .collect(Collectors.toList());
+            for (Point freePoint : freePointList) {
                 Response response = sendRequest(new SendFreePointRequest(freePoint));
                 if (Objects.isNull(response)) {
                     LOG.error("vehicle {} send free point error", vehicle.getName());
                     getProcessModel().publishUserNotification(new UserNotification(
                             vehicle.getName(),
-                            "send free point error",
+                            "0x0002",
                             UserNotification.Level.IMPORTANT
                     ));
                     return;
@@ -438,11 +441,11 @@ public class LiuDongCommAdapter implements
             }
             SendFreePointCheckResponse response =
                     (SendFreePointCheckResponse) sendRequest(new SendFreePointCheckRequest());
-            if (response == null || response.getFreePointNum() != freePointSet.size()) {
+            if (response == null || response.getFreePointNum() != freePointList.size()) {
                 LOG.error("vehicle {} check free points info error", vehicle.getName());
                 getProcessModel().publishUserNotification(new UserNotification(
                         vehicle.getName(),
-                        "check free point error",
+                        "0x0003",
                         UserNotification.Level.IMPORTANT
                 ));
                 return;
