@@ -369,6 +369,7 @@ public class StandardVehicleService
                           pointRef.getName()));
         }
       }
+      sendCommAdapterMessage(vehicleRef, "setPosition:" + (Objects.nonNull(pointRef) ? pointRef.getName() : "null"));
       model.setVehiclePosition(vehicleRef, pointRef);
     }
   }
