@@ -463,8 +463,8 @@ public class VehicleProcessModel {
 
     if (oldState != Vehicle.State.ERROR && newState == Vehicle.State.ERROR) {
       publishUserNotification(new UserNotification(getName(),
-                                                   "0xf000",
-                                                   UserNotification.Level.IMPORTANT));
+                                               "Vehicle state changed to ERROR",
+                                                UserNotification.Level.NOTEWORTHY));
     }
     else if (oldState == Vehicle.State.ERROR && newState != Vehicle.State.ERROR) {
       publishUserNotification(new UserNotification(getName(),
