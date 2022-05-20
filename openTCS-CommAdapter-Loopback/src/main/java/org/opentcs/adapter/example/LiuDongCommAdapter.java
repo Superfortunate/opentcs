@@ -36,6 +36,7 @@ import java.beans.PropertyChangeListener;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 import static java.util.Objects.requireNonNull;
 
@@ -283,7 +284,7 @@ public class LiuDongCommAdapter implements
             getProcessModel().setVehicleState(Vehicle.State.OFFLINE);
             getProcessModel().publishUserNotification(new UserNotification(
                     vehicle.getName(),
-                    "offline",
+                    "0x0000001",
                     UserNotification.Level.IMPORTANT));
         }
     }
@@ -394,13 +395,25 @@ public class LiuDongCommAdapter implements
             if (Objects.nonNull(currentPoint)) {
                 getProcessModel().setVehiclePosition(currentPoint.getName());
             }
+            getProcessModel().setErrorCode(response.getErrorCode());
             getProcessModel().setVehicleState(currentVehicleState);
             getProcessModel().setVehicleEnergyLevel(response.getElectricity());
             isNeedFree = isNeedFree || (response.getModel() == 2);
             MovementCommand cmd = sentCommandQueue.peek();
             LOG.debug("current vehicle state is {}, and receive heart beat is {}",
                     currentVehicleState.name(), response);
-            if (Objects.nonNull(cmd) && currentPointName.equals(cmd.getStep().getDestinationPoint().getName())) {
+            if (Vehicle.State.REMOTE.equals(getProcessModel().getVehicleState()) && Objects.nonNull(cmd)) {
+                // 遥控状态撤销订单
+                synchronized (LiuDongCommAdapter.this) {
+                    sentCommandQueue.poll();
+                    getProcessModel().commandFailed(cmd);
+                }
+                getProcessModel().publishUserNotification(new UserNotification(
+                        vehicle.getName(),
+                        "0x0000006",
+                        UserNotification.Level.IMPORTANT
+                ));
+            } else if (Objects.nonNull(cmd) && currentPointName.equals(cmd.getStep().getDestinationPoint().getName())) {
                 LOG.debug("vehicle {} execute the command {} successful", vehicle.getName(), cmd);
                 synchronized (LiuDongCommAdapter.this) {
                     sentCommandQueue.poll();
@@ -433,7 +446,7 @@ public class LiuDongCommAdapter implements
                     LOG.error("vehicle {} send free point error", vehicle.getName());
                     getProcessModel().publishUserNotification(new UserNotification(
                             vehicle.getName(),
-                            "0x0002",
+                            "0x0000002",
                             UserNotification.Level.IMPORTANT
                     ));
                     return;
@@ -445,7 +458,7 @@ public class LiuDongCommAdapter implements
                 LOG.error("vehicle {} check free points info error", vehicle.getName());
                 getProcessModel().publishUserNotification(new UserNotification(
                         vehicle.getName(),
-                        "0x0003",
+                        "0x0000003",
                         UserNotification.Level.IMPORTANT
                 ));
                 return;
@@ -537,7 +550,7 @@ public class LiuDongCommAdapter implements
                             getProcessModel().commandFailed(cmd);
                             getProcessModel().publishUserNotification(new UserNotification(
                                     vehicle.getName(),
-                                    "send order error",
+                                    "0x0000004",
                                     UserNotification.Level.IMPORTANT));
                             return;
                         }
@@ -560,7 +573,7 @@ public class LiuDongCommAdapter implements
                             getProcessModel().commandFailed(cmd);
                             getProcessModel().publishUserNotification(new UserNotification(
                                     vehicle.getName(),
-                                    "check order error",
+                                    "0x0000005",
                                     UserNotification.Level.IMPORTANT));
                             return;
                         }
