@@ -76,10 +76,10 @@ public class VehicleAuthenticationHandler extends ChannelDuplexHandler {
         if (++dealNumber >= 10) {
             LOG.debug("receive message from remote vehicle {} more than 10 times but authenticate " +
                     "failed. it will close this channel", ctx.channel().remoteAddress());
-            sendReply(ctx, false, false, true, 100);
+            sendReply(ctx, false, false, true, 200);
             ctx.close();
         } else {
-            sendReply(ctx, true, false, false, 100);
+            sendReply(ctx, true, false, false, 200);
         }
     }
 
