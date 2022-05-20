@@ -6,7 +6,10 @@ import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.channel.socket.nio.NioSocketChannel;
 import io.netty.handler.codec.FixedLengthFrameDecoder;
+import io.netty.handler.logging.LogLevel;
+import io.netty.handler.logging.LoggingHandler;
 import io.netty.handler.timeout.IdleStateHandler;
+import io.netty.util.concurrent.Future;
 import io.netty.util.concurrent.Promise;
 import org.opentcs.drivers.vehicle.network.Request;
 import org.opentcs.drivers.vehicle.network.ServerChannelManager;
@@ -18,7 +21,6 @@ import org.slf4j.LoggerFactory;
 import javax.inject.Inject;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -71,6 +73,8 @@ public class DefaultServerChannelManager implements ServerChannelManager {
                         ChannelPipeline pipeline = ch.pipeline();
                         pipeline.addLast(new IdleStateHandler(12, 4, 0, TimeUnit.SECONDS));
                         pipeline.addLast(new FixedLengthFrameDecoder(24));
+                        // 发送日志
+                        pipeline.addLast(new LoggingHandler(LogLevel.DEBUG));
                         pipeline.addLast(new VehicleAuthenticationHandler(clientMap));
                     }
                 });
@@ -110,7 +114,7 @@ public class DefaultServerChannelManager implements ServerChannelManager {
     }
 
     @Override
-    public Future<Object> sendTelegram(String authKey, Request request) {
+    public Promise<Object> sendTelegram(String authKey, Request request) {
         requireNonNull(authKey, "authKey");
         VehicleClient client = clientMap.get(authKey);
         if (client != null) {
