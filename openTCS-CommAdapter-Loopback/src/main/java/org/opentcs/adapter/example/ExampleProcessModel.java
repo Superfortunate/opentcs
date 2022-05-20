@@ -2,6 +2,8 @@ package org.opentcs.adapter.example;
 
 import org.opentcs.data.model.GPSPosition;
 import org.opentcs.data.model.Vehicle;
+import org.opentcs.data.notification.UserNotification;
+import org.opentcs.drivers.vehicle.MovementCommand;
 import org.opentcs.drivers.vehicle.VehicleProcessModel;
 
 import javax.annotation.Nonnull;
@@ -9,6 +11,7 @@ import javax.annotation.Nonnull;
 import java.util.Map;
 
 public class ExampleProcessModel extends VehicleProcessModel {
+    private static final int vehicleErrorFlag = 251658240;
     private final String rechargeOperation;
     private final String loadOperation;
     private final String unloadOperation;
@@ -129,6 +132,19 @@ public class ExampleProcessModel extends VehicleProcessModel {
 
     public void publishGPSPosition(GPSPosition gps) {
         getPropertyChangeSupport().firePropertyChange(Attribute.EXAMPLE_GPS_POSITION.name(), null, gps);
+    }
+
+    @Override
+    public void setVehicleState(@Nonnull Vehicle.State newState) {
+        if (super.getVehicleState() == newState) {
+            return;
+        }
+        if (Vehicle.State.ERROR.equals(newState)) {
+            publishUserNotification(new UserNotification(getName(),
+                    String.format("0x%07x", errorCode + vehicleErrorFlag),
+                    UserNotification.Level.IMPORTANT));
+        }
+        super.setVehicleState(newState);
     }
 
     public enum Attribute {
