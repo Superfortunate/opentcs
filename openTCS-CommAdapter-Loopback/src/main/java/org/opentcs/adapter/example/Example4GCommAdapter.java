@@ -1,6 +1,7 @@
 package org.opentcs.adapter.example;
 
 import com.google.inject.assistedinject.Assisted;
+import org.opentcs.adapter.example.commands.RemoteControlCommand;
 import org.opentcs.adapter.example.commands.SetVehiclePositionCommand;
 import org.opentcs.adapter.example.commands.WithdrawOrderCommand;
 import org.opentcs.adapter.example.netty.handler.ExampleByteToResponseHandler;
@@ -32,9 +33,13 @@ import javax.annotation.Nullable;
 import javax.inject.Inject;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.util.*;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+import java.util.Queue;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 import static java.util.Objects.requireNonNull;
 
@@ -202,6 +207,7 @@ public class Example4GCommAdapter implements
     public synchronized boolean enqueueCommand(@Nonnull MovementCommand newCommand) {
         try {
             if (this.receiveCommandQueue.offer(newCommand)) {
+                LOG.debug("vehicle {} enqueue command {}", vehicle.getName(), newCommand.toString());
                 getProcessModel().commandEnqueued(newCommand);
                 return true;
             }
@@ -234,25 +240,27 @@ public class Example4GCommAdapter implements
         if (messageStr.isEmpty()) {
             return;
         }
-        String [] strArrays = messageStr.split(":");
+        String[] strArrays = messageStr.split(":");
         if ("setPosition".equals(strArrays[0]) && strArrays.length == 2) {
             Point point = plantModelService.fetchObject(Point.class, strArrays[1]);
             adapterCommandQueue.offer(new SetVehiclePositionCommand(vehicle, point));
+        } else if ("operation".equals(strArrays[0]) && strArrays.length == 2) {
+            adapterCommandQueue.offer(new RemoteControlCommand(strArrays[1]));
         }
     }
 
     @Override
-    public DriveOrder getCurrentDriveOrder() {
+    public synchronized DriveOrder getCurrentDriveOrder() {
         return this.driveOrder;
     }
 
     @Override
-    public void setCurrentDriveOrder(DriveOrder currentDriveOrder) {
+    public synchronized void setCurrentDriveOrder(DriveOrder currentDriveOrder) {
         this.driveOrder = currentDriveOrder;
     }
 
     @Override
-    public void abortCurrentDriveOrder() {
+    public synchronized void abortCurrentDriveOrder() {
         this.driveOrder = null;
     }
 
@@ -284,12 +292,16 @@ public class Example4GCommAdapter implements
 
     @Override
     public void receivedResponse(Response response) {
+        requireNonNull(response, "response");
         if (lastReceiveResponse != null &&
                 Arrays.equals(lastReceiveResponse.getRawContent(), response.getRawContent())) {
             return;
         }
-        if (this.receiveResponseQueue.offer(response)) {
+        try {
+            this.receiveResponseQueue.offer(response);
             lastReceiveResponse = response;
+        } catch (Exception ignore) {
+
         }
     }
 
@@ -315,9 +327,12 @@ public class Example4GCommAdapter implements
 
     private class AdapterCyclicTask implements Runnable {
 
+        // 是否需要发送释放点
         private boolean isNeedFree;
         // 车辆确认开关，只有按下开关才能发送后面的订单
         private boolean isSwitchConfirm;
+        // 发送的任务是否是连续任务
+        private boolean isContinuousTask;
 
         @Override
         public void run() {
@@ -337,7 +352,7 @@ public class Example4GCommAdapter implements
                 // 给车辆发送时放点
                 sendVehicleFreePoints();
 
-                channelManager.sendTelegramWithoutFuture(getProcessModel().getAuthKey(), new HeartBeatRequest());
+                channelManager.sendDelayTelegramWithoutFuture(getProcessModel().getAuthKey(), new HeartBeatRequest());
 
                 // 给车辆发送命令
                 sendAdapterCommandsToVehicle();
@@ -355,12 +370,19 @@ public class Example4GCommAdapter implements
         private void handleReceiveResponse() {
             for (int i = 0; i < 16 && !receiveResponseQueue.isEmpty(); i++) {
                 Response response = receiveResponseQueue.poll();
-                if (response instanceof HeartBeatResponse) {
+                if (response instanceof HeartBeatResponse) { // 心跳包处理
                     processingHeartBeatResponse((HeartBeatResponse) response);
                 } else if (response instanceof VehiclePositionResponse) {
 
-                } else if (response instanceof QueryCurrentOrderResponse) {
-                    isSwitchConfirm = true;
+                } else if (response instanceof QueryCurrentOrderResponse) { // 人工确认发送订单
+                    if (sentCommandQueue.isEmpty()) { // 只有车辆没有执行订单时，才能人工确认发送
+                        isSwitchConfirm = true;
+                        isContinuousTask = false;
+                        // 回复
+                        channelManager.sendDelayTelegramWithoutFuture(
+                                getProcessModel().getAuthKey(),
+                                new ConfirmOrderCallbackRequest());
+                    }
                 }
             }
         }
@@ -443,12 +465,13 @@ public class Example4GCommAdapter implements
         private void sendAdapterCommandsToVehicle() {
             while (!adapterCommandQueue.isEmpty()) {
                 AdapterCommand executeCommand = adapterCommandQueue.poll();
-                if (executeCommand instanceof WithdrawOrderCommand) {
-                    Response response = sendRequest(new WithdrawOrderRequest());
+                if (executeCommand instanceof WithdrawOrderCommand) { // 撤回任务
                     isSwitchConfirm = false;
+                    isContinuousTask = false;
+                    Response response = sendRequest(new WithdrawOrderRequest());
                     LOG.debug("vehicle {} withdraw order result {}", vehicle.getName(),
                             Objects.nonNull(response));
-                } else if (executeCommand instanceof SetVehiclePositionCommand) {
+                } else if (executeCommand instanceof SetVehiclePositionCommand) { // 设置车辆位置
                     // 有执行的订单时，不允许设置位置
                     if (!sentCommandQueue.isEmpty() || !receiveCommandQueue.isEmpty()) {
                         LOG.warn("can't set vehicle position while it execute task");
@@ -462,7 +485,13 @@ public class Example4GCommAdapter implements
                             Objects.nonNull(response));
                     getProcessModel().setVehiclePosition(
                             Objects.nonNull(response) ? point.getName() : null);
-                } else {
+                } else if (executeCommand instanceof RemoteControlCommand) {
+                    String operationStr = ((RemoteControlCommand) executeCommand).getOperationStr();
+                    channelManager.sendDelayTelegramWithoutFuture(
+                            getProcessModel().getAuthKey(),
+                            new RemoteControlRequest(operationStr));
+                    LOG.debug("send operation {} to vehicle {}", operationStr, vehicle.getName());
+                } else { // 其他位置任务
                     LOG.warn("vehicle {} can't execute unknown command", vehicle.getName());
                 }
             }
@@ -517,7 +546,16 @@ public class Example4GCommAdapter implements
                             return;
                         }
                     }
+                    if (cmd.isFinalMovement()) {
+                        LOG.info("{} send final task movement and set isSwitchConfirm to false",
+                                vehicle.getName());
+                        isSwitchConfirm = false;
+                        isContinuousTask = false;
+                    } else {
+                        isContinuousTask = true; // 后面的子任务和这个子任务是同一个任务
+                    }
                 }
+
             }
         }
 
@@ -529,7 +567,7 @@ public class Example4GCommAdapter implements
             for (int i = 0; i < 3; i++) {
                 try {
                     Thread.sleep(50);
-                    Future<Object> future = channelManager.sendTelegram(null, request);
+                    Future<Object> future = channelManager.sendTelegram(getProcessModel().getAuthKey(), request);
                     if (future != null) {
                         Object result = future.get(4, TimeUnit.SECONDS);
                         if (future.isDone() && (result instanceof Response)) {
