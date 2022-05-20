@@ -285,7 +285,7 @@ public class Example4GCommAdapter implements
             getProcessModel().setVehicleState(Vehicle.State.OFFLINE);
             getProcessModel().publishUserNotification(new UserNotification(
                     vehicle.getName(),
-                    "0x0001",
+                    "0x0000001",
                     UserNotification.Level.IMPORTANT));
         }
     }
@@ -411,7 +411,7 @@ public class Example4GCommAdapter implements
                 }
                 getProcessModel().publishUserNotification(new UserNotification(
                         vehicle.getName(),
-                        "0x0006",
+                        "0x0000006",
                         UserNotification.Level.IMPORTANT
                 ));
             } else if (Objects.nonNull(cmd) && currentPointName.equals(cmd.getStep().getDestinationPoint().getName())) {
@@ -441,7 +441,7 @@ public class Example4GCommAdapter implements
                     LOG.error("vehicle {} send free point error", vehicle.getName());
                     getProcessModel().publishUserNotification(new UserNotification(
                             vehicle.getName(),
-                            "0x0002",
+                            "0x0000002",
                             UserNotification.Level.IMPORTANT
                     ));
                     return;
@@ -453,7 +453,7 @@ public class Example4GCommAdapter implements
                 LOG.error("vehicle {} check free points info error", vehicle.getName());
                 getProcessModel().publishUserNotification(new UserNotification(
                         vehicle.getName(),
-                        "0x0003",
+                        "0x0000003",
                         UserNotification.Level.IMPORTANT
                 ));
                 return;
@@ -522,7 +522,7 @@ public class Example4GCommAdapter implements
                         getProcessModel().commandFailed(cmd);
                         getProcessModel().publishUserNotification(new UserNotification(
                                 vehicle.getName(),
-                                "0x0004",
+                                "0x0000004",
                                 UserNotification.Level.IMPORTANT));
                         return;
                     }
@@ -541,7 +541,7 @@ public class Example4GCommAdapter implements
                             getProcessModel().commandFailed(cmd);
                             getProcessModel().publishUserNotification(new UserNotification(
                                     vehicle.getName(),
-                                    "0x0005",
+                                    "0x0000005",
                                     UserNotification.Level.IMPORTANT));
                             return;
                         }
