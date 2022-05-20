@@ -28,6 +28,7 @@ dependencies {
   compileOnly group: 'de.huxhorn.sulky', name: 'de.huxhorn.sulky.ulid', version: '8.2.0', classifier: 'sources'
   
   // runtime group: 'org.slf4j', name: 'slf4j-jdk14', version: '1.7.21'
+  runtime group: 'org.slf4j', name: 'slf4j-api', version: '1.7.36'
   compile group: 'ch.qos.logback', name: 'logback-core', version: '1.2.11'
   compile group: 'ch.qos.logback', name: 'logback-classic', version: '1.2.11'
 
