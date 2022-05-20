@@ -618,6 +618,10 @@ public class DefaultVehicleController
       updateCommAdapterState((VehicleCommAdapter.State) evt.getNewValue());
     }
     else if (Objects.equals(evt.getPropertyName(),
+            VehicleProcessModel.Attribute.COMM_ADAPTER_ENABLED.name())) {
+      updateCommAdapterState((Boolean) evt.getNewValue());
+    }
+    else if (Objects.equals(evt.getPropertyName(),
                             VehicleProcessModel.Attribute.COMMAND_EXECUTED.name())) {
       commandExecuted((MovementCommand) evt.getNewValue());
     }
@@ -800,6 +804,15 @@ public class DefaultVehicleController
                                     mergeProperties(orderProperties, destProperties))
         );
       }
+    }
+  }
+
+  @SuppressWarnings("deprecation")
+  private void updateCommAdapterState(Boolean enable) {
+    if (enable != null && enable) {
+      updateCommAdapterState(VehicleCommAdapter.State.CONNECTING);
+    } else {
+      updateCommAdapterState(VehicleCommAdapter.State.UNKNOWN);
     }
   }
 
