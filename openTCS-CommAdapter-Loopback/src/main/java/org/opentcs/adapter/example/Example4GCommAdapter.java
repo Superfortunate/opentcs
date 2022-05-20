@@ -369,14 +369,30 @@ public class Example4GCommAdapter implements
         private void processingHeartBeatResponse(HeartBeatResponse response) {
             String currentPointName = String.valueOf(response.getPointName());
             Point currentPoint = plantModelService.fetchObject(Point.class, currentPointName);
-            if (Objects.nonNull(currentPoint)) {
+            Vehicle.State currentVehicleState = // 当前车辆状态
+                    TelegramUtils.parsingExampleVehicleState(response.getStatus());
+            if (Objects.nonNull(currentPoint)) { // 当前点存在
                 getProcessModel().setVehiclePosition(currentPoint.getName());
             }
-            getProcessModel().setVehicleState(TelegramUtils.parsingExampleVehicleState(response.getStatus()));
+            getProcessModel().setErrorCode(response.getErrorCode());
+            getProcessModel().setVehicleState(currentVehicleState);
             getProcessModel().setVehicleEnergyLevel(response.getElectricity());
             isNeedFree = isNeedFree || (response.getModel() == 2);
             MovementCommand cmd = sentCommandQueue.peek();
-            if (Objects.nonNull(cmd) && currentPointName.equals(cmd.getStep().getDestinationPoint().getName())) {
+            LOG.debug("current vehicle state is {}, and receive heart beat is {}",
+                    currentVehicleState.name(), response);
+            if (Vehicle.State.REMOTE.equals(getProcessModel().getVehicleState()) && Objects.nonNull(cmd)) {
+                // 遥控状态撤销订单
+                synchronized (Example4GCommAdapter.this) {
+                    sentCommandQueue.poll();
+                    getProcessModel().commandFailed(cmd);
+                }
+                getProcessModel().publishUserNotification(new UserNotification(
+                        vehicle.getName(),
+                        "0x0006",
+                        UserNotification.Level.IMPORTANT
+                ));
+            } else if (Objects.nonNull(cmd) && currentPointName.equals(cmd.getStep().getDestinationPoint().getName())) {
                 LOG.debug("vehicle {} execute the command {} successful", vehicle.getName(), cmd);
                 synchronized (Example4GCommAdapter.this) {
                     sentCommandQueue.poll();
