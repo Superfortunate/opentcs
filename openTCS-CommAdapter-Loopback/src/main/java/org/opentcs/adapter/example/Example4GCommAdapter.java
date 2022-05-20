@@ -407,6 +407,7 @@ public class Example4GCommAdapter implements
                 // 遥控状态撤销订单
                 synchronized (Example4GCommAdapter.this) {
                     sentCommandQueue.poll();
+                    adapterCommandQueue.offer(new WithdrawOrderCommand());
                     getProcessModel().commandFailed(cmd);
                 }
                 getProcessModel().publishUserNotification(new UserNotification(
@@ -519,6 +520,7 @@ public class Example4GCommAdapter implements
                                 cmd.getStep().getPath().getSourcePoint().getName(),
                                 cmd.getStep().getDestinationPoint().getName(),
                                 cmd.getOperation());
+                        adapterCommandQueue.offer(new WithdrawOrderCommand());
                         getProcessModel().commandFailed(cmd);
                         getProcessModel().publishUserNotification(new UserNotification(
                                 vehicle.getName(),
@@ -538,6 +540,7 @@ public class Example4GCommAdapter implements
                     synchronized (Example4GCommAdapter.this) {
                         if (checkResponse == null || checkResponse.getStepNum() != sentCommandQueue.size()) {
                             LOG.error("vehicle {} send step check error", vehicle.getName());
+                            adapterCommandQueue.offer(new WithdrawOrderCommand());
                             getProcessModel().commandFailed(cmd);
                             getProcessModel().publishUserNotification(new UserNotification(
                                     vehicle.getName(),
@@ -591,5 +594,6 @@ public class Example4GCommAdapter implements
             }
             return null;
         }
+
     }
 }
