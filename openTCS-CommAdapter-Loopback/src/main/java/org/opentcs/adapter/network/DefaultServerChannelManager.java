@@ -25,6 +25,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import static com.google.common.util.concurrent.Uninterruptibles.sleepUninterruptibly;
 import static java.util.Objects.requireNonNull;
 
 /**
@@ -74,7 +75,7 @@ public class DefaultServerChannelManager implements ServerChannelManager {
                         pipeline.addLast(new IdleStateHandler(12, 4, 0, TimeUnit.SECONDS));
                         pipeline.addLast(new FixedLengthFrameDecoder(24));
                         // 发送日志
-                        pipeline.addLast(new LoggingHandler(LogLevel.DEBUG));
+                        pipeline.addLast(new LoggingHandler(LogLevel.INFO));
                         pipeline.addLast(new VehicleAuthenticationHandler(clientMap));
                     }
                 });
@@ -135,6 +136,17 @@ public class DefaultServerChannelManager implements ServerChannelManager {
             }
         }
         return null;
+    }
+
+    @Override
+    public void sendDelayTelegramWithoutFuture(String authKey, Request request) {
+        sendDelayTelegramWithoutFuture(authKey, request, 50L);
+    }
+
+    @Override
+    public void sendDelayTelegramWithoutFuture(String authKey, Request request, Long delayTime) {
+        sleepUninterruptibly(delayTime, TimeUnit.MILLISECONDS);
+        sendTelegramWithoutFuture(authKey, request);
     }
 
     @Override
