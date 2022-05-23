@@ -1,6 +1,6 @@
 package org.opentcs.adapter.stm32fxx.netty.telegram.request;
 
-import org.opentcs.adapter.AdapterUtils;
+import org.opentcs.adapter.utils.AdapterUtils;
 import org.opentcs.adapter.stm32fxx.STM32FXXAdapterConstants;
 import org.opentcs.data.model.Path;
 import org.opentcs.data.model.Point;

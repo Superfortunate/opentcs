@@ -1,7 +1,7 @@
 package org.opentcs.adapter.example.netty.telegram.response;
 
 import com.google.common.primitives.Bytes;
-import org.opentcs.adapter.AdapterUtils;
+import org.opentcs.adapter.utils.AdapterUtils;
 import org.opentcs.drivers.vehicle.VehicleCommAdapter;
 import org.opentcs.adapter.example.ExampleAdapterConstants;
 import org.opentcs.drivers.vehicle.network.Request;

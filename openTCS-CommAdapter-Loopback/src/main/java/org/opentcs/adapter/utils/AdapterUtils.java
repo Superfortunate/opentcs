@@ -1,4 +1,4 @@
-package org.opentcs.adapter;
+package org.opentcs.adapter.utils;
 
 import org.opentcs.data.model.Point;
 import org.opentcs.data.model.Triple;

@@ -1,6 +1,6 @@
 package org.opentcs.adapter.stm32fxx.netty.telegram.request;
 
-import org.opentcs.adapter.AdapterUtils;
+import org.opentcs.adapter.utils.AdapterUtils;
 import org.opentcs.adapter.stm32fxx.STM32FXXAdapterConstants;
 import org.opentcs.drivers.vehicle.network.Request;
 import org.opentcs.adapter.network.TelegramUtils;

@@ -41,7 +41,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.google.common.util.concurrent.Uninterruptibles.sleepUninterruptibly;
 import static java.util.Objects.requireNonNull;
-import static org.opentcs.adapter.AdapterUtils.getStringHash;
+import static org.opentcs.adapter.utils.AdapterUtils.getStringHash;
 
 /**
  * @author jos
