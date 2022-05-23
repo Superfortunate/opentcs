@@ -26,7 +26,7 @@ public class SendFreePointResponse extends Response {
     public boolean requestEquals(Request request) {
         if (request instanceof SendFreePointRequest) {
             SendFreePointRequest tempRequest = (SendFreePointRequest) request;
-            return this.freePointName == tempRequest.getPointName();
+            return (this.rawContent[22] == 0 && this.freePointName == tempRequest.getPointName());
         }
         return false;
     }
