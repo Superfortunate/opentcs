@@ -265,7 +265,7 @@ public class LiuDongCommAdapter implements
 
     @Override
     public void onConnect() {
-        if (isConnected.compareAndSet(false, true)) {
+        if (isEnabled() && isConnected.compareAndSet(false, true)) {
             LOG.debug("vehicle {} is connected successful", vehicle.getName());
             getProcessModel().setCommAdapterConnected(true);
             getProcessModel().setVehicleState(Vehicle.State.IDLE);
@@ -278,7 +278,7 @@ public class LiuDongCommAdapter implements
 
     @Override
     public void onDisconnect() {
-        if (isConnected.compareAndSet(true, false)) {
+        if (isEnabled() && isConnected.compareAndSet(true, false)) {
             LOG.debug("vehicle {} is disconnected", vehicle.getName());
             getProcessModel().setCommAdapterConnected(false);
             getProcessModel().setVehicleState(Vehicle.State.OFFLINE);
