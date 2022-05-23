@@ -413,6 +413,7 @@ public class LiuDongCommAdapter implements
                         "0x0000006",
                         UserNotification.Level.IMPORTANT
                 ));
+                adapterCommandQueue.offer(new WithdrawOrderCommand());
             } else if (Objects.nonNull(cmd) && currentPointName.equals(cmd.getStep().getDestinationPoint().getName())) {
                 LOG.debug("vehicle {} execute the command {} successful", vehicle.getName(), cmd);
                 synchronized (LiuDongCommAdapter.this) {
@@ -547,6 +548,7 @@ public class LiuDongCommAdapter implements
                                     cmd.getStep().getPath().getSourcePoint().getName(),
                                     cmd.getStep().getDestinationPoint().getName(),
                                     cmd.getOperation());
+                            adapterCommandQueue.offer(new WithdrawOrderCommand());
                             getProcessModel().commandFailed(cmd);
                             getProcessModel().publishUserNotification(new UserNotification(
                                     vehicle.getName(),
@@ -570,6 +572,7 @@ public class LiuDongCommAdapter implements
                     synchronized (LiuDongCommAdapter.this) {
                         if (checkResponse == null || checkResponse.getStepNum() != sentCommandQueue.size()) {
                             LOG.error("vehicle {} send step check error", vehicle.getName());
+                            adapterCommandQueue.offer(new WithdrawOrderCommand());
                             getProcessModel().commandFailed(cmd);
                             getProcessModel().publishUserNotification(new UserNotification(
                                     vehicle.getName(),
