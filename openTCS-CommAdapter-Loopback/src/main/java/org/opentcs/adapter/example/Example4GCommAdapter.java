@@ -334,6 +334,12 @@ public class Example4GCommAdapter implements
         // 发送的任务是否是连续任务
         private boolean isContinuousTask;
 
+        public AdapterCyclicTask() {
+            this.isNeedFree = false;
+            this.isSwitchConfirm = false;
+            this.isContinuousTask = false;
+        }
+
         @Override
         public void run() {
 
@@ -501,6 +507,11 @@ public class Example4GCommAdapter implements
         // 将要走的点路径发送给车辆
         private void sendOrderCommand() {
             if (receiveCommandQueue.isEmpty() || !isSwitchConfirm || !sentCommandQueue.isEmpty()) {
+                LOG.debug("receiveCommandQueue empty is {}, sentCommandQueue empty is {}, " +
+                                "isSwitchConfirm is {}, can' send order!",
+                        receiveCommandQueue.isEmpty(),
+                        sentCommandQueue.isEmpty(),
+                        isSwitchConfirm);
                 return;
             }
 
@@ -558,7 +569,6 @@ public class Example4GCommAdapter implements
                         isContinuousTask = true; // 后面的子任务和这个子任务是同一个任务
                     }
                 }
-
             }
         }
 
@@ -585,6 +595,9 @@ public class Example4GCommAdapter implements
                         }
                     }
                 } catch (Exception e) {
+                    for (StackTraceElement stackTraceElement : e.getStackTrace()) { // 打印异常的信息
+                        LOG.debug(stackTraceElement.toString());
+                    }
                     LOG.debug("vehicle {} send telegram {} failed with {}: {}",
                             vehicle.getName(),
                             request.getRawContent(),
@@ -594,6 +607,5 @@ public class Example4GCommAdapter implements
             }
             return null;
         }
-
     }
 }
