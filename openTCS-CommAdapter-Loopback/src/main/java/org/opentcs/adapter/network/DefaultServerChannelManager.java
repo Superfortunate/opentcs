@@ -9,12 +9,11 @@ import io.netty.handler.codec.FixedLengthFrameDecoder;
 import io.netty.handler.logging.LogLevel;
 import io.netty.handler.logging.LoggingHandler;
 import io.netty.handler.timeout.IdleStateHandler;
-import io.netty.util.concurrent.Future;
 import io.netty.util.concurrent.Promise;
+import org.opentcs.adapter.network.handler.VehicleAuthenticationHandler;
 import org.opentcs.drivers.vehicle.network.Request;
 import org.opentcs.drivers.vehicle.network.ServerChannelManager;
 import org.opentcs.drivers.vehicle.network.VehicleListener;
-import org.opentcs.adapter.network.handler.VehicleAuthenticationHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,8 +38,8 @@ public class DefaultServerChannelManager implements ServerChannelManager {
     private static final Logger LOG = LoggerFactory.getLogger(DefaultServerChannelManager.class);
     private final VehicleNetworkConfiguration configuration;
     private final ScheduledExecutorService kernelExecutor;
-    private Map<String, VehicleClient> clientMap;
     private final AtomicBoolean initialized;
+    private Map<String, VehicleClient> clientMap;
     private ServerBootstrap serverBootstrap;
     private EventLoopGroup bossGroup;
     private EventLoopGroup workGroup;
@@ -92,7 +91,11 @@ public class DefaultServerChannelManager implements ServerChannelManager {
         requireNonNull(authKey, "authKey");
         requireNonNull(vehicleName, "vehicleName");
         requireNonNull(listener, "listener");
+        if (clientMap.containsKey(authKey)) {
+            return;
+        }
         clientMap.put(authKey, new VehicleClient(listener, vehicleName));
+        LOG.info("vehicle {} with authKey {} register successful in server channel manager", vehicleName, authKey);
     }
 
     @Override
@@ -103,15 +106,18 @@ public class DefaultServerChannelManager implements ServerChannelManager {
             return;
         }
         client.writeLock();
-        if (client.getChannel() != null && client.getConnected()) {
-            client.getChannel().disconnect().addListener(future -> {
-                client.setPromise(null);
-                client.setChannel(null);
-                client.setConnected(false);
-                client.getListener().onDisconnect();
-            });
+        if (client.getPromise() != null) {
+            client.getPromise().tryFailure(new RuntimeException("vehicle " + client.getVehicleName() + " is unregister now"));
+            client.setPromise(null);
         }
+        if (client.getChannel() != null) {
+            client.getChannel().close();
+            client.setChannel(null);
+        }
+        client.setConnected(false);
+        client.getListener().onDisconnect();
         client.writeUnlock();
+        LOG.info("vehicle {} with authKe {} unregisters successfully", client.getVehicleName(), authKey);
     }
 
     @Override
@@ -125,7 +131,6 @@ public class DefaultServerChannelManager implements ServerChannelManager {
                     Promise<Object> promise = client.getChannel().eventLoop().newPromise();
                     client.setPromise(promise);
                     client.getChannel().writeAndFlush(request);
-                    client.writeUnlock();
                     return promise;
                 } else {
                     LOG.error("vehicle {} with authKey {} is on disconnect, and can't send any telegrams", client.getVehicleName(), authKey);
@@ -193,6 +198,7 @@ public class DefaultServerChannelManager implements ServerChannelManager {
                 client.setChannel(null);
             }
             client.setConnected(false);
+            client.getListener().onDisconnect();
             client.writeUnlock();
         });
         this.clientMap.clear();
