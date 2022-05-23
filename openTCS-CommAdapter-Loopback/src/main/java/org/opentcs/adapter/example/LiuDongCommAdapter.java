@@ -350,7 +350,7 @@ public class LiuDongCommAdapter implements
                 // 给车辆发送时放点
                 sendVehicleFreePoints();
 
-                channelManager.sendTelegramWithoutFuture(getProcessModel().getAuthKey(), new HeartBeatRequest());
+                channelManager.sendDelayTelegramWithoutFuture(getProcessModel().getAuthKey(), new HeartBeatRequest());
 
                 // 给车辆发送命令
                 sendAdapterCommandsToVehicle();
@@ -377,7 +377,7 @@ public class LiuDongCommAdapter implements
                         isSwitchConfirm = true;
                         isContinuousTask = false;
                         // 回复
-                        channelManager.sendTelegramWithoutFuture(
+                        channelManager.sendDelayTelegramWithoutFuture(
                                 getProcessModel().getAuthKey(),
                                 new ConfirmOrderCallbackRequest());
                     }
