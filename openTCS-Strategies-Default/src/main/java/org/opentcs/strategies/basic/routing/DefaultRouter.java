@@ -148,6 +148,13 @@ public class DefaultRouter
                                          pointRouterFactory.createPointRouter(curVehicle));
         }
       }
+      // 如果为空，则更新路线表
+      if (pointRoutersByVehicleGroup.isEmpty()) {
+        Vehicle vehicle = new Vehicle("testVehicle");
+        String currentGroup = getRoutingGroupOfVehicle(vehicle);
+        pointRoutersByVehicleGroup.put(currentGroup,
+                pointRouterFactory.createPointRouter(vehicle));
+      }
       LOG.debug("Number of point routers created: {}", pointRoutersByVehicleGroup.size());
     }
     finally {
