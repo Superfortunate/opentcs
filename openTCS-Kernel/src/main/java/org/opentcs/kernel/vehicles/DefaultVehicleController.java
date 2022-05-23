@@ -697,6 +697,10 @@ public class DefaultVehicleController
       // the model.
       if (point == null) {
         LOG.warn("{}: At unknown position {}", vehicle.getName(), position);
+        notificationService.publishUserNotification(new UserNotification(
+                vehicle.getName(),
+                "0x0000007",
+                UserNotification.Level.IMPORTANT));
         return;
       }
     }
@@ -950,6 +954,10 @@ public class DefaultVehicleController
         LOG.warn("{}: Could not allocate required resources immediately, ignored.",
                  vehicle.getName(),
                  exc);
+        notificationService.publishUserNotification(new UserNotification(
+                vehicle.getName(),
+                "0x0000008",
+                UserNotification.Level.IMPORTANT));
       }
     }
     updatePosition(toReference(point), null);
@@ -976,6 +984,10 @@ public class DefaultVehicleController
                vehicle.getName(),
                position,
                dstPoint.getName());
+      notificationService.publishUserNotification(new UserNotification(
+              vehicle.getName(),
+              "0x0000009",
+              UserNotification.Level.IMPORTANT));
     }
 
     updatePosition(toReference(point), extractNextPosition(findNextCommand()));
