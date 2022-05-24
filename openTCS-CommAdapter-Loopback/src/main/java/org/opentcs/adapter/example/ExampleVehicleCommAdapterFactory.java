@@ -70,8 +70,11 @@ public class ExampleVehicleCommAdapterFactory implements VehicleCommAdapterFacto
         // }
 
         if (vehicle.getProperties().getOrDefault("link", "1").equals("1")) {
-            LOG.debug("ExampleVehicleCommAdapterFactory create a 4G instance {}", vehicle.getName());
-            return componentsFactory.createExample4GCommAdapterInstance(vehicle);
+            // LOG.debug("ExampleVehicleCommAdapterFactory create a 4G instance {}", vehicle.getName());
+            // return componentsFactory.createExample4GCommAdapterInstance(vehicle);
+            LOG.debug("ExampleVehicleCommAdapterFactory create a liudong instance {}",
+                    vehicle.getName());
+            return componentsFactory.createLiuDongCommAdapterInstance(vehicle);
         } else {
             LOG.debug("ExampleVehicleCommAdapterFactory create a wifi instance {}",
                     vehicle.getName());
