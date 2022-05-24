@@ -207,7 +207,7 @@ public class Example4GCommAdapter implements
     public synchronized boolean enqueueCommand(@Nonnull MovementCommand newCommand) {
         try {
             if (this.receiveCommandQueue.offer(newCommand)) {
-                LOG.debug("vehicle {} enqueue command {}", vehicle.getName(), newCommand.toString());
+                LOG.debug("vehicle {} enqueue command {}", vehicle.getName(), newCommand);
                 getProcessModel().commandEnqueued(newCommand);
                 return true;
             }
@@ -241,7 +241,7 @@ public class Example4GCommAdapter implements
             return;
         }
         String[] strArrays = messageStr.split(":");
-        if ("setPosition".equals(strArrays[0]) && strArrays.length == 2) {
+        if (strArrays.length == 2 && "setPosition".equals(strArrays[0])) {
             Point point = plantModelService.fetchObject(Point.class, strArrays[1]);
             adapterCommandQueue.offer(new SetVehiclePositionCommand(vehicle, point));
         } else if ("operation".equals(strArrays[0]) && strArrays.length == 2) {
