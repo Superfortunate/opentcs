@@ -10,6 +10,7 @@ import org.opentcs.adapter.example.netty.telegram.request.*;
 import org.opentcs.adapter.example.netty.telegram.response.*;
 import org.opentcs.adapter.network.TelegramUtils;
 import org.opentcs.adapter.network.VehicleClient;
+import org.opentcs.adapter.utils.IdUtils;
 import org.opentcs.components.kernel.services.PlantModelService;
 import org.opentcs.customizations.kernel.KernelExecutor;
 import org.opentcs.data.cache.AreaCache;
@@ -33,7 +34,10 @@ import javax.annotation.Nullable;
 import javax.inject.Inject;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.util.*;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+import java.util.Queue;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
@@ -244,6 +248,7 @@ public class LiuDongCommAdapter implements
             Point point = plantModelService.fetchObject(Point.class, strArrays[1]);
             adapterCommandQueue.offer(new SetVehiclePositionCommand(vehicle, point));
         } else if (strArrays.length == 2 && "pass".equals(strArrays[0])) {
+            LOG.debug("receive vehicle {} passage request", vehicle.getName());
             adapterCommandQueue.offer(new AllowControlAreaPassageCommand());
         }
     }
@@ -323,6 +328,8 @@ public class LiuDongCommAdapter implements
         private boolean isPassage;
         // 是否需要管控区通过申请
         private boolean isNeedPassage;
+        // 管控区申请唯一ID
+        private String passageRequestUniqueId;
 
         public AdapterCyclicTask() {
             this.isNeedFree = false;
@@ -390,9 +397,9 @@ public class LiuDongCommAdapter implements
             String prePointName = getProcessModel().getVehiclePosition();
             String currentPointName = String.valueOf(response.getPointName());
             Point currentPoint = plantModelService.fetchObject(Point.class, currentPointName);
-            Vehicle.State currentVehicleState =
+            Vehicle.State currentVehicleState = // 当前车辆状态
                     TelegramUtils.parsingExampleVehicleState(response.getStatus());
-            if (Objects.nonNull(currentPoint)) {
+            if (Objects.nonNull(currentPoint)) { // 当前点存在
                 getProcessModel().setVehiclePosition(currentPoint.getName());
             }
             getProcessModel().setErrorCode(response.getErrorCode());
@@ -422,9 +429,16 @@ public class LiuDongCommAdapter implements
                 }
                 if (areaCache.isAreaPoint(prePointName) && !areaCache.isAreaPoint(currentPointName)) { // 出管控区域
                     String areaCode = areaCache.getAreaCode(prePointName);
+                    LOG.debug("vehicle {} is from {} to {}, and out of control area {}",
+                            vehicle.getName(),
+                            prePointName,
+                            currentPointName,
+                            areaCode);
                     getProcessModel().publishUserNotification(new UserNotification(
                             vehicle.getName(),
-                            "out:" + areaCode,
+                            String.format("%s:out:%s:%s", vehicle.getName(),
+                                    areaCode,
+                                    passageRequestUniqueId),
                             UserNotification.Level.PASSAGE));
                 }
             }
@@ -441,6 +455,7 @@ public class LiuDongCommAdapter implements
                     .stream()
                     .filter(point -> point.getProperty("free") != null)
                     .collect(Collectors.toList());
+            LOG.debug("free point number is {}", freePointList.size());
             for (Point freePoint : freePointList) {
                 Response response = sendRequest(new SendFreePointRequest(freePoint));
                 if (Objects.isNull(response)) {
@@ -495,6 +510,8 @@ public class LiuDongCommAdapter implements
                             Objects.nonNull(response) ? point.getName() : null);
                 } else if (executeCommand instanceof AllowControlAreaPassageCommand) {
                     isPassage = isNeedPassage; // 如果需要通过申请，则申请为true；如果不需要通过申请，则申请结果为false
+                    LOG.debug("vehicle {} execute AllowControlAreaPassageCommand, isNeedPassage and isPassage are {}",
+                            vehicle.getName(), isNeedPassage);
                 } else { // 其他位置任务
                     LOG.warn("vehicle {} can't execute unknown command", vehicle.getName());
                 }
@@ -507,6 +524,13 @@ public class LiuDongCommAdapter implements
                     || !isSwitchConfirm                     // 是否按确认开关
                     || !sentCommandQueue.isEmpty()          // 是否上次的发送订单没执行完
                     || (isNeedPassage && !isPassage)) {     // 是否需要管控区通过申请，且获得了申请
+                LOG.debug("receiveCommandQueue empty is {}, sentCommandQueue empty is {}, " +
+                                "isSwitchConfirm is {}, isNeedPassage is {}, isPassage is {}, can' send order!",
+                        receiveCommandQueue.isEmpty(),
+                        sentCommandQueue.isEmpty(),
+                        isSwitchConfirm,
+                        isNeedPassage,
+                        isPassage);
                 return;
             }
 
@@ -515,19 +539,30 @@ public class LiuDongCommAdapter implements
             // TODO: 涉及管控区，要大改
             while (!receiveCommandQueue.isEmpty()
                     && sentCommandQueue.remainingCapacity() > 0
-                    && isSwitchConfirm && !isPauseSendStep) {
+                    && isSwitchConfirm
+                    && !isPauseSendStep) {
                 MovementCommand cmd = receiveCommandQueue.peek();
                 Point sourcePoint = cmd.getStep().getSourcePoint();
                 Point destPoint = cmd.getStep().getDestinationPoint();
 
+                if (sourcePoint == null) {
+                    sourcePoint = plantModelService
+                            .fetchObject(Point.class, getProcessModel().getVehiclePosition());
+                }
+
                 if (!areaCache.isAreaPoint(sourcePoint) && areaCache.isAreaPoint(destPoint)) {
                     // 即将进入管控区
                     if (!isNeedPassage && !isPassage) { // 需要申请进入管控区通过标志 和 申请通过管控区成功标志位 都为false
+                        this.passageRequestUniqueId = IdUtils.fastSimpleUUID();
                         String areaCode = areaCache.getAreaCode(destPoint);
+                        LOG.debug("vehicle {} next point is {} in control area {}, and need passage",
+                                vehicle.getName(), areaCode);
                         isNeedPassage = true;
                         getProcessModel().publishUserNotification(new UserNotification(
                                 vehicle.getName(),
-                                "in:" + areaCode,
+                                String.format("%s:in:%s:%s", vehicle.getName(),
+                                        areaCode,
+                                        this.passageRequestUniqueId),
                                 UserNotification.Level.PASSAGE));
                     }
                     if (isNeedPassage && !isPassage) { // 需要申请进入管控区通过，但是还没通过申请
@@ -556,6 +591,11 @@ public class LiuDongCommAdapter implements
                                     UserNotification.Level.IMPORTANT));
                             return;
                         }
+                        LOG.debug("vehicle {} send command [src = {}, dest = {}, operation = {}] successed",
+                                vehicle.getName(),
+                                cmd.getStep().getPath().getSourcePoint().getName(),
+                                cmd.getStep().getDestinationPoint().getName(),
+                                cmd.getOperation());
                         sentCommandQueue.add(cmd);
                         getProcessModel().commandSent(cmd);
                     }
@@ -564,7 +604,7 @@ public class LiuDongCommAdapter implements
 
 
                 if (isPauseSendStep) {
-                    if (sentCommandQueue.isEmpty()) {
+                    if (sentCommandQueue.isEmpty()) { // 如果没有任务发送成功的订单，则不用发确认
                         continue;
                     }
                     SendStepCheckResponse checkResponse =
@@ -591,8 +631,6 @@ public class LiuDongCommAdapter implements
                     }
                 }
             }
-
-
         }
 
         // 向车辆发送数据
@@ -618,6 +656,9 @@ public class LiuDongCommAdapter implements
                         }
                     }
                 } catch (Exception e) {
+                    for (StackTraceElement stackTraceElement : e.getStackTrace()) { // 打印异常的信息
+                        LOG.debug(stackTraceElement.toString());
+                    }
                     LOG.debug("vehicle {} send telegram {} failed with {}: {}",
                             vehicle.getName(),
                             request.getRawContent(),
