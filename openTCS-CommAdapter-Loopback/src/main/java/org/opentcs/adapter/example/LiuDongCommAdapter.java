@@ -407,8 +407,8 @@ public class LiuDongCommAdapter implements
             getProcessModel().setVehicleEnergyLevel(response.getElectricity());
             isNeedFree = isNeedFree || (response.getModel() == 2);
             MovementCommand cmd = sentCommandQueue.peek();
-            LOG.debug("current vehicle state is {}, and receive heart beat is {}",
-                    currentVehicleState.name(), response);
+            LOG.debug("current vehicle {} state is {}, and receive heart beat is {}",
+                    vehicle.getName(), currentVehicleState.name(), response);
             if (Vehicle.State.REMOTE.equals(getProcessModel().getVehicleState()) && Objects.nonNull(cmd)) {
                 // 遥控状态撤销订单
                 synchronized (LiuDongCommAdapter.this) {
@@ -420,6 +420,7 @@ public class LiuDongCommAdapter implements
                         "0x0000006",
                         UserNotification.Level.IMPORTANT
                 ));
+                sentCommandQueue.clear();
                 adapterCommandQueue.offer(new WithdrawOrderCommand());
             } else if (Objects.nonNull(cmd) && currentPointName.equals(cmd.getStep().getDestinationPoint().getName())) {
                 LOG.debug("vehicle {} execute the command {} successful", vehicle.getName(), cmd);
@@ -497,7 +498,8 @@ public class LiuDongCommAdapter implements
                 } else if (executeCommand instanceof SetVehiclePositionCommand) { // 设置车辆位置
                     // 有执行的订单时，不允许设置位置
                     if (!sentCommandQueue.isEmpty() || !receiveCommandQueue.isEmpty()) {
-                        LOG.warn("can't set vehicle position while it execute task");
+                        LOG.warn("can't set vehicle {} position while it execute task",
+                                vehicle.getName());
                         continue;
                     }
                     Point point = ((SetVehiclePositionCommand) executeCommand).getPoint();
@@ -524,13 +526,17 @@ public class LiuDongCommAdapter implements
                     || !isSwitchConfirm                     // 是否按确认开关
                     || !sentCommandQueue.isEmpty()          // 是否上次的发送订单没执行完
                     || (isNeedPassage && !isPassage)) {     // 是否需要管控区通过申请，且获得了申请
-                LOG.debug("receiveCommandQueue empty is {}, sentCommandQueue empty is {}, " +
-                                "isSwitchConfirm is {}, isNeedPassage is {}, isPassage is {}, can' send order!",
+                LOG.debug("receiveCommandQueue empty is {}," +
+                                " sentCommandQueue empty is {}," +
+                                " isSwitchConfirm is {}," +
+                                " isNeedPassage is {}," +
+                                " isPassage is {}, can't send order to vehicle {}",
                         receiveCommandQueue.isEmpty(),
                         sentCommandQueue.isEmpty(),
                         isSwitchConfirm,
                         isNeedPassage,
-                        isPassage);
+                        isPassage,
+                        vehicle.getName());
                 return;
             }
 
@@ -656,14 +662,15 @@ public class LiuDongCommAdapter implements
                         }
                     }
                 } catch (Exception e) {
+                    StringBuffer sb = new StringBuffer();
                     for (StackTraceElement stackTraceElement : e.getStackTrace()) { // 打印异常的信息
-                        LOG.debug(stackTraceElement.toString());
+                        sb.append(stackTraceElement.toString()).append('\n');
                     }
-                    LOG.debug("vehicle {} send telegram {} failed with {}: {}",
+                    LOG.debug("vehicle {} send telegram {} failed with {}:\n {}",
                             vehicle.getName(),
                             request.getRawContent(),
                             e.getClass().getSimpleName(),
-                            e.getMessage());
+                            sb);
                 }
             }
             return null;
