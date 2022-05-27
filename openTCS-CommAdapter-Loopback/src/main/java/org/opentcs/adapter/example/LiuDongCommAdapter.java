@@ -562,7 +562,9 @@ public class LiuDongCommAdapter implements
                         this.passageRequestUniqueId = IdUtils.fastSimpleUUID();
                         String areaCode = areaCache.getAreaCode(destPoint);
                         LOG.debug("vehicle {} next point is {} in control area {}, and need passage",
-                                vehicle.getName(), areaCode);
+                                vehicle.getName(),
+                                destPoint.getName(),
+                                areaCode);
                         isNeedPassage = true;
                         getProcessModel().publishUserNotification(new UserNotification(
                                 vehicle.getName(),
@@ -670,7 +672,7 @@ public class LiuDongCommAdapter implements
                             vehicle.getName(),
                             request.getRawContent(),
                             e.getClass().getSimpleName(),
-                            sb);
+                            sb.toString());
                 }
             }
             return null;
