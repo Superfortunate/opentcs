@@ -529,6 +529,10 @@ public class DefaultVehicleController
                  vehicle.getName(),
                  resources,
                  pendingResources);
+        notificationService.publishUserNotification(new UserNotification(
+                vehicle.getName(),
+                "0x0000010",
+                UserNotification.Level.IMPORTANT));
         return false;
       }
 
@@ -541,6 +545,10 @@ public class DefaultVehicleController
                  vehicle.getName(),
                  pendingResources,
                  resources);
+        notificationService.publishUserNotification(new UserNotification(
+                vehicle.getName(),
+                "0x0000011",
+                UserNotification.Level.IMPORTANT));
         waitingForAllocation = false;
         pendingResources = null;
         // In case the contoller's vehicle got rerouted while waiting for resource allocation
