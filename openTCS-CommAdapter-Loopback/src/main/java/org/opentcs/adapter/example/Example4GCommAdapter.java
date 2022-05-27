@@ -407,8 +407,8 @@ public class Example4GCommAdapter implements
             getProcessModel().setVehicleEnergyLevel(response.getElectricity());
             isNeedFree = isNeedFree || (response.getModel() == 2);
             MovementCommand cmd = sentCommandQueue.peek();
-            LOG.debug("current vehicle state is {}, and receive heart beat is {}",
-                    currentVehicleState.name(), response);
+            LOG.debug("current vehicle {} state is {}, and receive heart beat is {}",
+                    vehicle.getName(), currentVehicleState.name(), response);
             if (Vehicle.State.REMOTE.equals(getProcessModel().getVehicleState()) && Objects.nonNull(cmd)) {
                 // 遥控状态撤销订单
                 synchronized (Example4GCommAdapter.this) {
@@ -508,10 +508,11 @@ public class Example4GCommAdapter implements
         private void sendOrderCommand() {
             if (receiveCommandQueue.isEmpty() || !isSwitchConfirm || !sentCommandQueue.isEmpty()) {
                 LOG.debug("receiveCommandQueue empty is {}, sentCommandQueue empty is {}, " +
-                                "isSwitchConfirm is {}, can' send order!",
+                                "isSwitchConfirm is {}, can't send order to vehicle {}",
                         receiveCommandQueue.isEmpty(),
                         sentCommandQueue.isEmpty(),
-                        isSwitchConfirm);
+                        isSwitchConfirm,
+                        vehicle.getName());
                 return;
             }
 
@@ -595,14 +596,15 @@ public class Example4GCommAdapter implements
                         }
                     }
                 } catch (Exception e) {
+                    StringBuffer sb = new StringBuffer();
                     for (StackTraceElement stackTraceElement : e.getStackTrace()) { // 打印异常的信息
-                        LOG.debug(stackTraceElement.toString());
+                        sb.append(stackTraceElement.toString()).append('\n');
                     }
-                    LOG.debug("vehicle {} send telegram {} failed with {}: {}",
+                    LOG.debug("vehicle {} send telegram {} failed with {}:\n {}",
                             vehicle.getName(),
                             request.getRawContent(),
                             e.getClass().getSimpleName(),
-                            e.getMessage());
+                            sb.toString());
                 }
             }
             return null;
