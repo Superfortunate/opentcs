@@ -88,6 +88,11 @@
         <appender-ref ref="console"/>
     </root>
 
+    <logger name="org.opentcs.strategies.basic" level="debug">
+        <appender-ref ref="console"/>
+        <appender-ref ref="adapter_debug"/>
+    </logger>
+
     <logger name="org.opentcs.adapter" level="debug">
         <appender-ref ref="adapter_debug"/>
     </logger>
