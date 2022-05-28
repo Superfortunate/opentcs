@@ -150,8 +150,10 @@ public class DefaultServerChannelManager implements ServerChannelManager {
 
     @Override
     public void sendDelayTelegramWithoutFuture(String authKey, Request request, Long delayTime) {
-        sleepUninterruptibly(delayTime, TimeUnit.MILLISECONDS);
-        sendTelegramWithoutFuture(authKey, request);
+        for (int i = 1; i <= 3; i ++) { // 连发3次，提升发送成功率
+            sleepUninterruptibly(delayTime, TimeUnit.MILLISECONDS);
+            sendTelegramWithoutFuture(authKey, request);
+        }
     }
 
     @Override
