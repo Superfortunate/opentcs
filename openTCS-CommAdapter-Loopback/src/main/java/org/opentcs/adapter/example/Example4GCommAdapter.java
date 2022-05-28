@@ -485,13 +485,14 @@ public class Example4GCommAdapter implements
                         continue;
                     }
                     Point point = ((SetVehiclePositionCommand) executeCommand).getPoint();
-                    Response response = sendRequest(new SetVehiclePositionRequest(point));
-                    LOG.debug("set vehicle {} to position {}, and result is {}",
+                    SetVehiclePositionRequest request = new SetVehiclePositionRequest(point);
+                    channelManager.sendDelayTelegramWithoutFuture(
+                            getProcessModel().getAuthKey(),
+                            new SetVehiclePositionRequest(point));
+                    LOG.debug("set vehicle {} to position {} with request {}",
                             vehicle.getName(),
                             point.getName(),
-                            Objects.nonNull(response));
-                    getProcessModel().setVehiclePosition(
-                            Objects.nonNull(response) ? point.getName() : null);
+                            request);
                 } else if (executeCommand instanceof RemoteControlCommand) {
                     String operationStr = ((RemoteControlCommand) executeCommand).getOperationStr();
                     channelManager.sendDelayTelegramWithoutFuture(
