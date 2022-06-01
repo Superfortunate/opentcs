@@ -422,25 +422,51 @@ public class LiuDongCommAdapter implements
                 ));
                 sentCommandQueue.clear();
                 adapterCommandQueue.offer(new WithdrawOrderCommand());
-            } else if (Objects.nonNull(cmd) && currentPointName.equals(cmd.getStep().getDestinationPoint().getName())) {
-                LOG.debug("vehicle {} execute the command {} successful", vehicle.getName(), cmd);
-                synchronized (LiuDongCommAdapter.this) {
-                    sentCommandQueue.poll();
-                    getProcessModel().commandExecuted(cmd);
+            } else if (!Objects.equals(prePointName, currentPointName) && !sentCommandQueue.isEmpty()) {
+                LOG.debug("vehicle {} start to check command execute", vehicle.getName());
+                Iterator<MovementCommand> cmdIterator = sentCommandQueue.iterator();
+                MovementCommand cmd = null, tempCmd = null;
+                while (cmdIterator.hasNext()) {
+                    tempCmd = cmdIterator.next();
+                    if (Objects.equals(currentPointName,
+                            tempCmd.getStep().getDestinationPoint().getName())) {
+                        cmd = tempCmd;
+                        break;
+                    }
                 }
-                if (areaCache.isAreaPoint(prePointName) && !areaCache.isAreaPoint(currentPointName)) { // 出管控区域
-                    String areaCode = areaCache.getAreaCode(prePointName);
-                    LOG.debug("vehicle {} is from {} to {}, and out of control area {}",
-                            vehicle.getName(),
-                            prePointName,
-                            currentPointName,
-                            areaCode);
-                    getProcessModel().publishUserNotification(new UserNotification(
-                            vehicle.getName(),
-                            String.format("%s:out:%s:%s", vehicle.getName(),
-                                    areaCode,
-                                    passageRequestUniqueId),
-                            UserNotification.Level.PASSAGE));
+
+                if (cmd == null) {
+                    LOG.debug("vehicle {} can't right command", vehicle.getName());
+                    return;
+                }
+
+                while (!sentCommandQueue.isEmpty()) {
+                    tempCmd = sentCommandQueue.peek();
+                    String srcPointName = tempCmd.getStep().getSourcePoint().getName();
+                    String destPointName = tempCmd.getStep().getDestinationPoint().getName();
+                    LOG.debug("vehicle {} execute the command {} successful", vehicle.getName(), cmd);
+                    synchronized (LiuDongCommAdapter.this) {
+                        sentCommandQueue.poll();
+                        getProcessModel().commandExecuted(cmd);
+                    }
+                    if (areaCache.isAreaPoint(srcPointName) && !areaCache.isAreaPoint(destPointName)) {
+                        // 出管控区域
+                        String areaCode = areaCache.getAreaCode(prePointName);
+                        LOG.debug("vehicle {} is from {} to {}, and out of control area {}",
+                                vehicle.getName(),
+                                prePointName,
+                                currentPointName,
+                                areaCode);
+                        getProcessModel().publishUserNotification(new UserNotification(
+                                vehicle.getName(),
+                                String.format("%s:out:%s:%s", vehicle.getName(),
+                                        areaCode,
+                                        passageRequestUniqueId),
+                                UserNotification.Level.PASSAGE));
+                    }
+                    if (tempCmd == cmd) {
+                        break;
+                    }
                 }
             }
         }
