@@ -64,6 +64,10 @@ public class TelegramUtils {
                 return Vehicle.State.CHARGING;
             case 7:
                 return Vehicle.State.REMOTE;
+            case 8:
+                return Vehicle.State.AVOIDANCE;
+            case 9:
+                return Vehicle.State.PAUSE;
             case 2:
             default:
                 return Vehicle.State.ERROR;
