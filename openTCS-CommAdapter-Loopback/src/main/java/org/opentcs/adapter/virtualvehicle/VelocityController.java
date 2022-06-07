@@ -363,13 +363,13 @@ public class VelocityController {
     // Compute travelling time.
     // XXX Divide by zero if (v_current == -v_target), especially if both are 0!
     final double t = s / (v_current + (v_target - v_current) / 2);
-    LOG.debug("t = " + t
-        + "; s = " + s
-        + "; v_current = " + v_current
-        + "; v_target = " + v_target);
+    // LOG.debug("t = " + t
+    //     + "; s = " + s
+    //     + "; v_current = " + v_current
+    //     + "; v_target = " + v_target);
     // Compute acceleration.
     int result = (int) ((v_target - v_current) / t);
-    LOG.debug("result = " + result);
+    // LOG.debug("result = " + result);
     if (result > maxAcceleration) {
       result = maxAcceleration;
     }
