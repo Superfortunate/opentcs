@@ -21,6 +21,7 @@ import org.opentcs.data.order.DriveOrder;
 import org.opentcs.drivers.vehicle.AdapterCommand;
 import org.opentcs.drivers.vehicle.MovementCommand;
 import org.opentcs.drivers.vehicle.VehicleCommAdapter;
+import org.opentcs.drivers.vehicle.management.VehicleProcessModelTO;
 import org.opentcs.drivers.vehicle.network.Request;
 import org.opentcs.drivers.vehicle.network.Response;
 import org.opentcs.drivers.vehicle.network.ServerChannelManager;
@@ -34,10 +35,7 @@ import javax.annotation.Nullable;
 import javax.inject.Inject;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Objects;
-import java.util.Queue;
+import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
@@ -243,6 +241,7 @@ public class LiuDongCommAdapter implements
         if (messageStr.isEmpty()) {
             return;
         }
+        LOG.debug("vehicle {} receive message [{}]", vehicle.getName(), messageStr);
         String[] strArrays = messageStr.split(":");
         if (strArrays.length == 2 && "setPosition".equals(strArrays[0])) {
             Point point = plantModelService.fetchObject(Point.class, strArrays[1]);
@@ -314,6 +313,19 @@ public class LiuDongCommAdapter implements
         VehicleClient client = (VehicleClient) param;
         return Arrays.asList(new ExampleByteToResponseHandler(vehicle.getName()),
                 new ExampleEncodeDecodeHandler(vehicle.getName(), client));
+    }
+
+    @Nonnull
+    @Override
+    public VehicleProcessModelTO createTransferableProcessModel() {
+        return new VehicleProcessModelTO()
+                .setCommAdapterConnected(isConnected.get())
+                .setCommAdapterEnabled(enabled.get())
+                .setEnergyLevel(getProcessModel().getVehicleEnergyLevel())
+                .setVehicleName(vehicle.getName())
+                .setVehiclePosition(getProcessModel().getVehiclePosition())
+                .setVehicleState(getProcessModel().getVehicleState())
+                .setErrorCode(getProcessModel().getErrorCode());
     }
 
     private class AdapterCyclicTask implements Runnable {
@@ -406,13 +418,12 @@ public class LiuDongCommAdapter implements
             getProcessModel().setVehicleState(currentVehicleState);
             getProcessModel().setVehicleEnergyLevel(response.getElectricity());
             isNeedFree = isNeedFree || (response.getModel() == 2);
-            MovementCommand cmd = sentCommandQueue.peek();
             LOG.debug("current vehicle {} state is {}, and receive heart beat is {}",
                     vehicle.getName(), currentVehicleState.name(), response);
-            if (Vehicle.State.REMOTE.equals(getProcessModel().getVehicleState()) && Objects.nonNull(cmd)) {
+            if (Vehicle.State.REMOTE.equals(getProcessModel().getVehicleState()) && !sentCommandQueue.isEmpty()) {
                 // 遥控状态撤销订单
                 synchronized (LiuDongCommAdapter.this) {
-                    sentCommandQueue.poll();
+                    MovementCommand cmd = sentCommandQueue.poll();
                     getProcessModel().commandFailed(cmd);
                 }
                 getProcessModel().publishUserNotification(new UserNotification(
@@ -421,6 +432,7 @@ public class LiuDongCommAdapter implements
                         UserNotification.Level.IMPORTANT
                 ));
                 sentCommandQueue.clear();
+                receiveCommandQueue.clear();
                 adapterCommandQueue.offer(new WithdrawOrderCommand());
             } else if (!Objects.equals(prePointName, currentPointName) && !sentCommandQueue.isEmpty()) {
                 LOG.debug("vehicle {} start to check command execute", vehicle.getName());
@@ -436,7 +448,7 @@ public class LiuDongCommAdapter implements
                 }
 
                 if (cmd == null) {
-                    LOG.debug("vehicle {} can't right command", vehicle.getName());
+                    LOG.debug("vehicle {} can't find right command", vehicle.getName());
                     return;
                 }
 
