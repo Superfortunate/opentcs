@@ -2225,6 +2225,14 @@ public class Vehicle
          */
         REMOTE,
         /**
+         * The vehicle obstacle avoidance parking
+         */
+        AVOIDANCE,
+        /**
+         * The vehicle is temporary pause
+         */
+        PAUSE,
+        /**
          * The vehicle's state is known and it's not in an error state, but it is
          * not available for receiving orders.
          */
