@@ -20,6 +20,7 @@ public class SendStepRequest extends Request {
     private final int throttleControl; // 油门控制
     private final int lidar; // 雷达的参数
     private final int camera; // 相机的参数
+    private final int operation; // 操作的参数
     private boolean isResend; // 是否是重发的
 
     public SendStepRequest(MovementCommand cmd) {
@@ -51,6 +52,7 @@ public class SendStepRequest extends Request {
         this.throttleControl = TelegramUtils.StringToInt(path.getProperty("accelerator"));
         this.lidar = TelegramUtils.StringToInt(path.getProperty("lidar"));
         this.camera = TelegramUtils.StringToInt(path.getProperty("camera"));
+        this.operation = cmd.isWithoutOperation() ? 0: 1;
         this.isResend = isResend;
         LOG.info(toString());
         if (ExampleAdapterConstants.EXAMPLE_REVERSE_OPERATION.equals(cmd.getFinalOperation())) {
@@ -66,6 +68,7 @@ public class SendStepRequest extends Request {
         this.rawContent[15] = (byte) this.throttleControl;
         this.rawContent[16] = (byte) this.lidar;
         this.rawContent[17] = (byte) this.camera;
+        this.rawContent[18] = (byte) this.operation;
         this.rawContent[22] = (byte) (this.isResend ? 1: 0);
         updateCheckCode();
     }
@@ -110,6 +113,10 @@ public class SendStepRequest extends Request {
         return isResend;
     }
 
+    public int getOperation() {
+        return operation;
+    }
+
     public void setIsResend(boolean isResend) {
         this.isResend = isResend;
         this.rawContent[22] = (byte) (this.isResend ? 1: 0);
@@ -129,6 +136,7 @@ public class SendStepRequest extends Request {
                 ", throttleControl=" + throttleControl +
                 ", lidar=" + lidar +
                 ", camera=" + camera +
+                ", operation=" + operation +
                 ", isResend=" + isResend +
                 '}';
     }
