@@ -33,10 +33,7 @@ import javax.annotation.Nullable;
 import javax.inject.Inject;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Objects;
-import java.util.Queue;
+import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
@@ -388,6 +385,11 @@ public class Example4GCommAdapter implements
                         channelManager.sendDelayTelegramWithoutFuture(
                                 getProcessModel().getAuthKey(),
                                 new ConfirmOrderCallbackRequest());
+                    } else {
+                        getProcessModel().publishUserNotification(new UserNotification(
+                                vehicle.getName(),
+                                "0x0000010",
+                                UserNotification.Level.IMPORTANT));
                     }
                 }
             }
@@ -421,11 +423,39 @@ public class Example4GCommAdapter implements
                         "0x0000006",
                         UserNotification.Level.IMPORTANT
                 ));
-            } else if (Objects.nonNull(cmd) && currentPointName.equals(cmd.getStep().getDestinationPoint().getName())) {
-                LOG.debug("vehicle {} execute the command {} successful", vehicle.getName(), cmd);
-                synchronized (Example4GCommAdapter.this) {
-                    sentCommandQueue.poll();
-                    getProcessModel().commandExecuted(cmd);
+                sentCommandQueue.clear();
+                receiveCommandQueue.clear();
+                adapterCommandQueue.offer(new WithdrawOrderCommand());
+            } else if (!Objects.equals(prePointName, currentPointName) && !sentCommandQueue.isEmpty()) {
+                LOG.debug("vehicle {} start to check command execute", vehicle.getName());
+                Iterator<MovementCommand> cmdIterator = sentCommandQueue.iterator();
+                MovementCommand cmd = null, tempCmd = null;
+                while (cmdIterator.hasNext()) {
+                    tempCmd = cmdIterator.next();
+                    if (Objects.equals(currentPointName,
+                            tempCmd.getStep().getDestinationPoint().getName())) {
+                        cmd = tempCmd;
+                        break;
+                    }
+                }
+
+                if (cmd == null) {
+                    LOG.debug("vehicle {} can't find right command", vehicle.getName());
+                    return;
+                }
+
+                while (!sentCommandQueue.isEmpty()) {
+                    tempCmd = sentCommandQueue.peek();
+                    LOG.debug("vehicle {} execute the command {} successful",
+                            vehicle.getName(),
+                            tempCmd);
+                    synchronized (Example4GCommAdapter.this) {
+                        sentCommandQueue.poll();
+                        getProcessModel().commandExecuted(tempCmd);
+                    }
+                    if (tempCmd == cmd) {
+                        break;
+                    }
                 }
             }
         }
@@ -481,18 +511,18 @@ public class Example4GCommAdapter implements
                 } else if (executeCommand instanceof SetVehiclePositionCommand) { // 设置车辆位置
                     // 有执行的订单时，不允许设置位置
                     if (!sentCommandQueue.isEmpty() || !receiveCommandQueue.isEmpty()) {
-                        LOG.warn("can't set vehicle position while it execute task");
+                        LOG.warn("can't set vehicle {} position while it execute task",
+                                vehicle.getName());
                         continue;
                     }
                     Point point = ((SetVehiclePositionCommand) executeCommand).getPoint();
-                    SetVehiclePositionRequest request = new SetVehiclePositionRequest(point);
-                    channelManager.sendDelayTelegramWithoutFuture(
-                            getProcessModel().getAuthKey(),
-                            new SetVehiclePositionRequest(point));
-                    LOG.debug("set vehicle {} to position {} with request {}",
+                    Response response = sendRequest(new SetVehiclePositionRequest(point));
+                    LOG.debug("set vehicle {} to position {}, and result is {}",
                             vehicle.getName(),
                             point.getName(),
-                            request);
+                            Objects.nonNull(response));
+                    getProcessModel().setVehiclePosition(
+                            Objects.nonNull(response) ? point.getName() : null);
                 } else if (executeCommand instanceof RemoteControlCommand) {
                     String operationStr = ((RemoteControlCommand) executeCommand).getOperationStr();
                     channelManager.sendDelayTelegramWithoutFuture(
@@ -507,9 +537,13 @@ public class Example4GCommAdapter implements
 
         // 将要走的点路径发送给车辆
         private void sendOrderCommand() {
-            if (receiveCommandQueue.isEmpty() || !isSwitchConfirm || !sentCommandQueue.isEmpty()) {
-                LOG.debug("receiveCommandQueue empty is {}, sentCommandQueue empty is {}, " +
-                                "isSwitchConfirm is {}, can't send order to vehicle {}",
+            if (receiveCommandQueue.isEmpty()               //是否有任务
+                    || !isSwitchConfirm                     // 是否按确认开关
+                    || !sentCommandQueue.isEmpty()) {       // 是否上次的发送订单没执行完
+                LOG.debug("receiveCommandQueue empty is {}," +
+                                " sentCommandQueue empty is {}," +
+                                " isSwitchConfirm is {}," +
+                                " can't send order to vehicle {}",
                         receiveCommandQueue.isEmpty(),
                         sentCommandQueue.isEmpty(),
                         isSwitchConfirm,
