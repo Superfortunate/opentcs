@@ -8,8 +8,10 @@
 package org.opentcs.kernel.workingset;
 
 import java.util.LinkedList;
-import java.util.List;
 import static java.util.Objects.requireNonNull;
+
+import java.util.List;
+import java.util.Queue;
 import java.util.function.Predicate;
 import javax.inject.Inject;
 import org.opentcs.access.NotificationPublicationEvent;
@@ -50,7 +52,7 @@ public class NotificationBuffer {
   /**
    * The actual messages.
    */
-  private final List<UserNotification> notifications = new LinkedList<>();
+  private final Queue<UserNotification> notifications = new LinkedList<>();
   /**
    * The maximum number of messages that should be kept in this buffer.
    */
@@ -206,7 +208,7 @@ public class NotificationBuffer {
     if (notifications.size() > capacity) {
       // Cut back number of messages.
       while (notifications.size() > cutBackCount) {
-        notifications.remove(notifications.size() - 1);
+        notifications.poll();
       }
     }
   }
