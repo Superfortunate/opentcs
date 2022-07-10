@@ -246,7 +246,7 @@ public class LiuDongCommAdapter implements
         if (strArrays.length == 2 && "setPosition".equals(strArrays[0])) {
             Point point = plantModelService.fetchObject(Point.class, strArrays[1]);
             adapterCommandQueue.offer(new SetVehiclePositionCommand(vehicle, point));
-        } else if (strArrays.length == 2 && "pass".equals(strArrays[0])) {
+        } else if (strArrays.length == 2 && "pass".equals(strArrays[0])) { // 通过管控区申请
             LOG.debug("receive vehicle {} passage request", vehicle.getName());
             adapterCommandQueue.offer(new AllowControlAreaPassageCommand());
         }
@@ -399,6 +399,11 @@ public class LiuDongCommAdapter implements
                         channelManager.sendDelayTelegramWithoutFuture(
                                 getProcessModel().getAuthKey(),
                                 new ConfirmOrderCallbackRequest());
+                    } else {
+                        getProcessModel().publishUserNotification(new UserNotification(
+                                vehicle.getName(),
+                                "0x0000010",
+                                UserNotification.Level.IMPORTANT));
                     }
                 }
             }
@@ -456,10 +461,12 @@ public class LiuDongCommAdapter implements
                     tempCmd = sentCommandQueue.peek();
                     String srcPointName = tempCmd.getStep().getSourcePoint().getName();
                     String destPointName = tempCmd.getStep().getDestinationPoint().getName();
-                    LOG.debug("vehicle {} execute the command {} successful", vehicle.getName(), cmd);
+                    LOG.debug("vehicle {} execute the command {} successful",
+                            vehicle.getName(),
+                            tempCmd);
                     synchronized (LiuDongCommAdapter.this) {
                         sentCommandQueue.poll();
-                        getProcessModel().commandExecuted(cmd);
+                        getProcessModel().commandExecuted(tempCmd);
                     }
                     if (areaCache.isAreaPoint(srcPointName) && !areaCache.isAreaPoint(destPointName)) {
                         // 出管控区域
