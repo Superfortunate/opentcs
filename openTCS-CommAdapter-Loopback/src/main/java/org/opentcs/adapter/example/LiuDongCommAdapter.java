@@ -425,10 +425,14 @@ public class LiuDongCommAdapter implements
             isNeedFree = isNeedFree || (response.getModel() == 2);
             LOG.debug("current vehicle {} state is {}, and receive heart beat is {}",
                     vehicle.getName(), currentVehicleState.name(), response);
-            if (Vehicle.State.REMOTE.equals(getProcessModel().getVehicleState()) && !sentCommandQueue.isEmpty()) {
+            if (Vehicle.State.REMOTE.equals(getProcessModel().getVehicleState())
+                    && (!sentCommandQueue.isEmpty() || !receiveCommandQueue.isEmpty())) {
                 // 遥控状态撤销订单
                 synchronized (LiuDongCommAdapter.this) {
                     MovementCommand cmd = sentCommandQueue.poll();
+                    if (cmd == null) {
+                        cmd = receiveCommandQueue.poll();
+                    }
                     getProcessModel().commandFailed(cmd);
                 }
                 getProcessModel().publishUserNotification(new UserNotification(
@@ -587,7 +591,6 @@ public class LiuDongCommAdapter implements
 
             boolean isPauseSendStep = false; // 是否暂停此次发送
 
-            // TODO: 涉及管控区，要大改
             while (!receiveCommandQueue.isEmpty()
                     && sentCommandQueue.remainingCapacity() > 0
                     && isSwitchConfirm
