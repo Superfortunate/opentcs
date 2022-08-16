@@ -696,7 +696,7 @@ public class LiuDongCommAdapter implements
                     Thread.sleep(50);
                     Future<Object> future = channelManager.sendTelegram(getProcessModel().getAuthKey(), request);
                     if (future != null) {
-                        Object result = future.get(4, TimeUnit.SECONDS);
+                        Object result = future.get(8, TimeUnit.SECONDS);
                         if (future.isDone() && (result instanceof Response)) {
                             Response tempResponse = (Response) result;
                             if (tempResponse.isCorrectResponse() && tempResponse.requestEquals(request)) {
