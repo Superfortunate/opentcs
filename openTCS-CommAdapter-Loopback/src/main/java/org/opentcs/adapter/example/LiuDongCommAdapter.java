@@ -52,7 +52,7 @@ public class LiuDongCommAdapter implements
                                 VehicleCommAdapter,
                                 PropertyChangeListener,
                                 VehicleListener {
-    private static final Logger LOG = LoggerFactory.getLogger(Example4GCommAdapter.class);
+    private static final Logger LOG = LoggerFactory.getLogger(LiuDongCommAdapter.class);
     private static final Integer RECEIVE_COMMAND_QUEUE_CAPACITY = 16;
     private static final Integer SENT_COMMAND_QUEUE_CAPACITY = 16;
     private static final Integer ADAPTER_COMMAND_QUEUE_CAPACITY = 16;
@@ -122,7 +122,7 @@ public class LiuDongCommAdapter implements
         this.receiveCommandQueue.clear();
         this.sentCommandQueue.clear();
         this.adapterCommandQueue.clear();
-        this.receiveCommandQueue.clear();
+        this.receiveResponseQueue.clear();
         this.receiveCommandQueue = null;
         this.sentCommandQueue = null;
         this.adapterCommandQueue = null;
