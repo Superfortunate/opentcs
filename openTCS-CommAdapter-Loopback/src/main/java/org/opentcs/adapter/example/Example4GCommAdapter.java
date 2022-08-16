@@ -408,14 +408,16 @@ public class Example4GCommAdapter implements
             getProcessModel().setVehicleState(currentVehicleState);
             getProcessModel().setVehicleEnergyLevel(response.getElectricity());
             isNeedFree = isNeedFree || (response.getModel() == 2);
-            MovementCommand cmd = sentCommandQueue.peek();
             LOG.debug("current vehicle {} state is {}, and receive heart beat is {}",
                     vehicle.getName(), currentVehicleState.name(), response);
-            if (Vehicle.State.REMOTE.equals(getProcessModel().getVehicleState()) && Objects.nonNull(cmd)) {
+            if (Vehicle.State.REMOTE.equals(getProcessModel().getVehicleState())
+                    && (!receiveCommandQueue.isEmpty() || !sentCommandQueue.isEmpty())) {
                 // 遥控状态撤销订单
                 synchronized (Example4GCommAdapter.this) {
-                    sentCommandQueue.poll();
-                    adapterCommandQueue.offer(new WithdrawOrderCommand());
+                    MovementCommand cmd = sentCommandQueue.poll();
+                    if (cmd == null) {
+                        cmd = receiveCommandQueue.poll();
+                    }
                     getProcessModel().commandFailed(cmd);
                 }
                 getProcessModel().publishUserNotification(new UserNotification(
