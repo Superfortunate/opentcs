@@ -397,6 +397,7 @@ public class Example4GCommAdapter implements
 
         // 处理车辆的心跳信息包
         private void processingHeartBeatResponse(HeartBeatResponse response) {
+            String prePointName = getProcessModel().getVehiclePosition();
             String currentPointName = String.valueOf(response.getPointName());
             Point currentPoint = plantModelService.fetchObject(Point.class, currentPointName);
             Vehicle.State currentVehicleState = // 当前车辆状态
