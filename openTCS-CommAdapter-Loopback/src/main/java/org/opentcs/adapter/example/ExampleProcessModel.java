@@ -104,7 +104,14 @@ public class ExampleProcessModel extends VehicleProcessModel {
     }
 
     public synchronized void setSpeed(int speed) {
+        if (this.speed == speed) {
+            return;
+        }
+        int oldValue = this.speed;
         this.speed = speed;
+        getPropertyChangeSupport().firePropertyChange(Attribute.EXAMPLE_SPEED.name(),
+                oldValue,
+                speed);
     }
 
     public synchronized void setErrorCode(int errorCode) {
@@ -150,6 +157,8 @@ public class ExampleProcessModel extends VehicleProcessModel {
     public enum Attribute {
         /** 车辆GPS信息 */
         EXAMPLE_GPS_POSITION,
+        /** 车辆速度信息 */
+        EXAMPLE_SPEED,
         /** 车辆错误信息 */
         EXAMPLE_ERROR,
     }

@@ -1328,11 +1328,35 @@ public class TransportOrder
      */
     BEING_PROCESSED,
     /**
+     * Marks a transport order as being processed by a vehicle with vehicle fault.
+     */
+    EXECUTING_VEHICLE_FAULT,
+    /**
+     * Marks a transport order as being processed by a vehicle with network disconnect.
+     */
+    EXECUTING_NETWORK_DISCONNECT,
+    /**
+     * Marks a transport order as being processed by a vehicle with position deviation.
+     */
+    EXECUTING_POSITION_DEVIATION,
+    /**
+     * Marks a transport order as being processed by a vehicle with obstacle stop.
+     */
+    EXECUTING_OBSTACLE_STOP,
+    /**
      * Indicates the transport order is withdrawn from a processing vehicle but
      * not yet in its final state (which will be FAILED), as the vehicle has not
      * yet finished/cleaned up.
      */
     WITHDRAWN,
+    /**
+     * Indicates the transport order is withdrawn due to manual takeover.
+     */
+    WITHDRAWN_MANUAL_TAKEOVER,
+    /**
+     * Indicates the transport order is withdrawn due to dispatch failure.
+     */
+    WITHDRAWN_DISPATCH_FAILED,
     /**
      * Marks a transport order as successfully completed.
      */
@@ -1358,7 +1382,59 @@ public class TransportOrder
       return this.equals(FINISHED)
               || this.equals(FAILED)
               || this.equals(UNROUTABLE)
-              || this.equals(WITHDRAWN);
+              || this.equals(WITHDRAWN)
+              || this.equals(WITHDRAWN_MANUAL_TAKEOVER)
+              || this.equals(WITHDRAWN_DISPATCH_FAILED);
+    }
+
+    /**
+     * Checks if this state is an executing state (including normal and abnormal executing).
+     *
+     * @return <code>true</code> if, and only if, this state is an executing state.
+     */
+    public boolean isExecuting() {
+      return this.equals(BEING_PROCESSED)
+              || this.equals(EXECUTING_VEHICLE_FAULT)
+              || this.equals(EXECUTING_NETWORK_DISCONNECT)
+              || this.equals(EXECUTING_POSITION_DEVIATION)
+              || this.equals(EXECUTING_OBSTACLE_STOP);
+    }
+
+    /**
+     * Checks if this state is an abnormal executing state.
+     *
+     * @return <code>true</code> if, and only if, this state is an abnormal executing state.
+     */
+    public boolean isAbnormalExecuting() {
+      return this.equals(EXECUTING_VEHICLE_FAULT)
+              || this.equals(EXECUTING_NETWORK_DISCONNECT)
+              || this.equals(EXECUTING_POSITION_DEVIATION)
+              || this.equals(EXECUTING_OBSTACLE_STOP);
+    }
+
+    /**
+     * Gets a human-readable description for this state.
+     *
+     * @return A description string for this state.
+     */
+    public String getDescription() {
+      switch (this) {
+        case RAW: return "Raw";
+        case ACTIVE: return "Active";
+        case DISPATCHABLE: return "Dispatchable";
+        case BEING_PROCESSED: return "Being Processed";
+        case EXECUTING_VEHICLE_FAULT: return "Executing - Vehicle Fault";
+        case EXECUTING_NETWORK_DISCONNECT: return "Executing - Network Disconnect";
+        case EXECUTING_POSITION_DEVIATION: return "Executing - Position Deviation";
+        case EXECUTING_OBSTACLE_STOP: return "Executing - Obstacle Stop";
+        case WITHDRAWN: return "Withdrawn";
+        case WITHDRAWN_MANUAL_TAKEOVER: return "Withdrawn - Manual Takeover";
+        case WITHDRAWN_DISPATCH_FAILED: return "Withdrawn - Dispatch Failed";
+        case FINISHED: return "Finished";
+        case FAILED: return "Failed";
+        case UNROUTABLE: return "Unroutable";
+        default: return "Unknown";
+      }
     }
   }
 }

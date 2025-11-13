@@ -330,6 +330,8 @@ public class LiuDongCommAdapter implements
 
     private class AdapterCyclicTask implements Runnable {
 
+        private static final String DEFAULT_EXECUTE_ORDER_NAME = "default";
+
         // 是否需要发送释放点
         private boolean isNeedFree;
         // 车辆确认开关，只有按下开关才能发送后面的订单
@@ -342,6 +344,8 @@ public class LiuDongCommAdapter implements
         private boolean isNeedPassage;
         // 管控区申请唯一ID
         private String passageRequestUniqueId;
+        // 最后一个执行的订单名称
+        private String lastExecuteTransportOrderName;
 
         public AdapterCyclicTask() {
             this.isNeedFree = false;
@@ -349,6 +353,7 @@ public class LiuDongCommAdapter implements
             this.isContinuousTask = false;
             this.isPassage = false;
             this.isNeedPassage = false;
+            this.lastExecuteTransportOrderName = DEFAULT_EXECUTE_ORDER_NAME;
         }
 
         @Override

@@ -103,6 +103,7 @@ public class DefaultKernelInjectionModule
         // 添加管制区域的控制类
         bind(AreaCache.class).in(Singleton.class);
 
+
         configureKernelStatesDependencies();
         configureKernelStarterDependencies();
         configureSslParameters();

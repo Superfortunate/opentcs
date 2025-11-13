@@ -126,6 +126,7 @@ public class TransportOrderPool {
                              orderName,
                              destinations,
                              System.currentTimeMillis());
+    LOG.info("Created transport order [{}] with initial state [{}]", orderName, newOrder.getState());
     // Store the instance in the global object pool.
     try {
       objectPool.addObject(newOrder);
@@ -166,6 +167,7 @@ public class TransportOrderPool {
         .withWrappingSequence(getWrappingSequence(to))
         .withDependencies(getDependencies(to))
         .withProperties(to.getProperties());
+    LOG.info("Created transport order [{}] with initial state [{}]", newOrder.getName(), newOrder.getState());
     objectPool.addObject(newOrder);
     objectPool.emitObjectEvent(newOrder.clone(), null, TCSObjectEvent.Type.OBJECT_CREATED);
 
@@ -289,6 +291,10 @@ public class TransportOrderPool {
     }
     TransportOrder previousState = order.clone();
     order.setDeadline(deadline);
+    LOG.info("Order [{}] deadline changed: {} -> {}",
+             previousState.getName(),
+             previousState.getDeadline(),
+             deadline);
     objectPool.emitObjectEvent(order.clone(),
                                previousState,
                                TCSObjectEvent.Type.OBJECT_MODIFIED);
@@ -312,6 +318,10 @@ public class TransportOrderPool {
     TransportOrder order = objectPool.getObject(TransportOrder.class, ref);
     TransportOrder previousState = order.clone();
     order = objectPool.replaceObject(order.withState(newState));
+    LOG.info("Order [{}] state changed: {} -> {}",
+             previousState.getName(),
+             previousState.getState(),
+             newState);
     objectPool.emitObjectEvent(order.clone(),
                                previousState,
                                TCSObjectEvent.Type.OBJECT_MODIFIED);
@@ -334,7 +344,7 @@ public class TransportOrderPool {
       TCSObjectReference<TransportOrder> orderRef,
       TCSObjectReference<Vehicle> vehicleRef)
       throws ObjectUnknownException {
-    LOG.debug("method entry");
+    LOG.debug("method entry setTransportOrderIntendedVehicle");
     TransportOrder order = objectPool.getObjectOrNull(TransportOrder.class, orderRef);
     if (order == null) {
       throw new ObjectUnknownException(orderRef);
@@ -376,6 +386,7 @@ public class TransportOrderPool {
       TCSObjectReference<Vehicle> vehicleRef,
       List<DriveOrder> driveOrders)
       throws ObjectUnknownException, IllegalArgumentException {
+    LOG.debug("method entry setTransportOrderProcessingVehicle");
     TransportOrder order = objectPool.getObject(TransportOrder.class, orderRef);
     TransportOrder previousState = order.clone();
     if (vehicleRef == null) {
@@ -454,6 +465,12 @@ public class TransportOrderPool {
     TransportOrder order = objectPool.getObject(TransportOrder.class, orderRef);
     TransportOrder previousState = order.clone();
     order = objectPool.replaceObject(order.withDriveOrders(newOrders));
+    int before = previousState.getAllDriveOrders() == null ? 0 : previousState.getAllDriveOrders().size();
+    int after = order.getAllDriveOrders() == null ? 0 : order.getAllDriveOrders().size();
+    LOG.info("Order [{}] driveOrders changed: {} -> {}",
+    previousState.getName(),
+    before,
+    after);
     objectPool.emitObjectEvent(order.clone(),
                                previousState,
                                TCSObjectEvent.Type.OBJECT_MODIFIED);
@@ -490,6 +507,10 @@ public class TransportOrderPool {
       order = objectPool.replaceObject(
           order.withCurrentDriveOrderState(DriveOrder.State.TRAVELLING));
     }
+    LOG.info("Order [{}] set initial driveOrder index: {} -> {}",
+    previousState.getName(),
+    previousState.getCurrentDriveOrderIndex(),
+    order.getCurrentDriveOrderIndex());
     objectPool.emitObjectEvent(order.clone(),
                                previousState,
                                TCSObjectEvent.Type.OBJECT_MODIFIED);
@@ -512,7 +533,7 @@ public class TransportOrderPool {
   @SuppressWarnings("deprecation")
   public TransportOrder setTransportOrderNextDriveOrder(TCSObjectReference<TransportOrder> ref)
       throws ObjectUnknownException {
-    LOG.debug("method entry");
+    LOG.debug("method entry setTransportOrderNextDriveOrder");
     TransportOrder order = objectPool.getObject(TransportOrder.class, ref);
     TransportOrder previousState = order.clone();
     // First, mark the current drive order as FINISHED and send an event.
@@ -542,6 +563,10 @@ public class TransportOrderPool {
         previousState = newState;
       }
     }
+    LOG.info("Order [{}] currentDriveOrder index advanced: {} -> {}",
+    order.getName(),
+    previousState.getCurrentDriveOrderIndex(),
+    order.getCurrentDriveOrderIndex());
     objectPool.emitObjectEvent(order.clone(),
                                previousState,
                                TCSObjectEvent.Type.OBJECT_MODIFIED);
@@ -564,7 +589,7 @@ public class TransportOrderPool {
   public TransportOrder addTransportOrderDependency(TCSObjectReference<TransportOrder> orderRef,
                                                     TCSObjectReference<TransportOrder> newDepRef)
       throws ObjectUnknownException {
-    LOG.debug("method entry");
+    LOG.debug("method entry addTransportOrderDependency");
     TransportOrder order = objectPool.getObjectOrNull(TransportOrder.class, orderRef);
     if (order == null) {
       throw new ObjectUnknownException(orderRef);
@@ -599,7 +624,7 @@ public class TransportOrderPool {
   public TransportOrder removeTransportOrderDependency(TCSObjectReference<TransportOrder> orderRef,
                                                        TCSObjectReference<TransportOrder> rmDepRef)
       throws ObjectUnknownException {
-    LOG.debug("method entry");
+    LOG.debug("method entry removeTransportOrderDependency");
     TransportOrder order = objectPool.getObjectOrNull(TransportOrder.class, orderRef);
     if (order == null) {
       throw new ObjectUnknownException(orderRef);
@@ -631,7 +656,7 @@ public class TransportOrderPool {
   public TransportOrder addTransportOrderRejection(TCSObjectReference<TransportOrder> orderRef,
                                                    org.opentcs.data.order.Rejection newRejection)
       throws ObjectUnknownException {
-    LOG.debug("method entry");
+    LOG.debug("method entry addTransportOrderRejection");
     TransportOrder order = objectPool.getObject(TransportOrder.class, orderRef);
     TransportOrder previousState = order.clone();
     order = objectPool.replaceObject(order.withRejection(newRejection));
@@ -657,7 +682,7 @@ public class TransportOrderPool {
       TCSObjectReference<TransportOrder> orderRef,
       TCSObjectReference<OrderSequence> seqRef)
       throws ObjectUnknownException {
-    LOG.debug("method entry");
+    LOG.debug("method entry setTransportOrderWrappingSequence");
     TransportOrder order = objectPool.getObjectOrNull(TransportOrder.class, orderRef);
     if (order == null) {
       throw new ObjectUnknownException(orderRef);
@@ -719,12 +744,15 @@ public class TransportOrderPool {
   @SuppressWarnings("deprecation")
   public TransportOrder removeTransportOrder(TCSObjectReference<TransportOrder> ref)
       throws ObjectUnknownException {
-    LOG.debug("method entry");
+    LOG.debug("method entry removeTransportOrder");
     TransportOrder order = objectPool.getObject(TransportOrder.class, ref);
     // Make sure orders currently being processed are not removed.
     checkArgument(!order.hasState(TransportOrder.State.BEING_PROCESSED),
                   "Transport order %s is being processed.",
                   order.getName());
+    LOG.info("Removing transport order [{}] with state [{}]",
+    order.getName(),
+    order.getState());
     objectPool.removeObject(ref);
     objectPool.emitObjectEvent(null,
                                order.clone(),
@@ -741,7 +769,7 @@ public class TransportOrderPool {
    */
   @Deprecated
   public OrderSequence createOrderSequence() {
-    LOG.debug("method entry");
+    LOG.debug("method entry createOrderSequence");
     // Get a unique ID and name for the new point and create an instance.
     int orderID = objectPool.getUniqueObjectId();
     String orderName = objectPool.getUniqueObjectName("OrderSeq-", "0000");

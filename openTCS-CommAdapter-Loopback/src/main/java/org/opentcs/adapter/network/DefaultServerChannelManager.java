@@ -71,7 +71,7 @@ public class DefaultServerChannelManager implements ServerChannelManager {
                     @Override
                     protected void initChannel(NioSocketChannel ch) throws Exception {
                         ChannelPipeline pipeline = ch.pipeline();
-                        pipeline.addLast(new IdleStateHandler(12, 4, 0, TimeUnit.SECONDS));
+                        pipeline.addLast(new IdleStateHandler(16, 8, 0, TimeUnit.SECONDS));
                         pipeline.addLast(new FixedLengthFrameDecoder(24));
                         // 发送日志
                         pipeline.addLast(new LoggingHandler(LogLevel.INFO));

@@ -11,6 +11,11 @@ import org.slf4j.LoggerFactory;
 
 public class SendStepRequest extends Request {
     private static final Logger LOG = LoggerFactory.getLogger(SendStepRequest.class);
+
+    private static final int isResendBit = 1;
+
+    private static final int isObstacleAvoidanceBit = 2;
+
     private final Point destinationPoint; // 行驶的目标点
     private final int direction; // 行驶的方式。直行或转弯
     private final int id; // 转弯的方式
@@ -21,13 +26,14 @@ public class SendStepRequest extends Request {
     private final int lidar; // 雷达的参数
     private final int camera; // 相机的参数
     private final int operation; // 操作的参数
+    private final boolean isObstacleAvoidance; // 是否绕障
     private boolean isResend; // 是否是重发的
 
     public SendStepRequest(MovementCommand cmd) {
-        this(cmd, false);
+        this(cmd, 0);
     }
 
-    public SendStepRequest(MovementCommand cmd, boolean isResend) {
+    public SendStepRequest(MovementCommand cmd, int state) {
         super(ExampleAdapterConstants.EXAMPLE_TELEGRAM_LENGTH);
         Path path = cmd.getStep().getPath();
         this.destinationPoint = cmd.getStep().getDestinationPoint();
@@ -52,8 +58,9 @@ public class SendStepRequest extends Request {
         this.throttleControl = TelegramUtils.StringToInt(path.getProperty("accelerator"));
         this.lidar = TelegramUtils.StringToInt(path.getProperty("lidar"));
         this.camera = TelegramUtils.StringToInt(path.getProperty("camera"));
-        this.operation = cmd.isWithoutOperation() ? 0: 1;
-        this.isResend = isResend;
+        this.operation = cmd.isWithoutOperation() ? 0 : 1;
+        this.isObstacleAvoidance = (state & isObstacleAvoidanceBit) != 0;
+        this.isResend = (state & isResendBit) != 0;
         LOG.info(toString());
         if (ExampleAdapterConstants.EXAMPLE_REVERSE_OPERATION.equals(cmd.getFinalOperation())) {
             this.direction = (this.id == 0 ? 3 : 5);
@@ -69,7 +76,8 @@ public class SendStepRequest extends Request {
         this.rawContent[16] = (byte) this.lidar;
         this.rawContent[17] = (byte) this.camera;
         this.rawContent[18] = (byte) this.operation;
-        this.rawContent[22] = (byte) (this.isResend ? 1: 0);
+        this.rawContent[19] = (byte) (this.isObstacleAvoidance ? 1 : 0);
+        this.rawContent[22] = (byte) (this.isResend ? 1 : 0);
         updateCheckCode();
     }
 
@@ -119,7 +127,7 @@ public class SendStepRequest extends Request {
 
     public void setIsResend(boolean isResend) {
         this.isResend = isResend;
-        this.rawContent[22] = (byte) (this.isResend ? 1: 0);
+        this.rawContent[22] = (byte) (this.isResend ? 1 : 0);
         updateCheckCode();
     }
 

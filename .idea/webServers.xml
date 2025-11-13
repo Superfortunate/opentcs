@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="WebServers">
+    <option name="servers">
+      <webServer id="9bf41510-dbae-48a9-bc42-4172ed5d480e" name="本地测试服务器">
+        <fileTransfer rootFolder="/home/ruoyi" accessType="SFTP" host="192.168.3.232" port="22" sshConfigId="90db4619-430f-41e2-a8b5-7a5aa74ec9e1" sshConfig="ruoyi@192.168.3.232:22 password">
+          <advancedOptions>
+            <advancedOptions dataProtectionLevel="Private" keepAliveTimeout="0" passiveMode="true" shareSSLContext="true" />
+          </advancedOptions>
+        </fileTransfer>
+      </webServer>
+    </option>
+  </component>
+</project>

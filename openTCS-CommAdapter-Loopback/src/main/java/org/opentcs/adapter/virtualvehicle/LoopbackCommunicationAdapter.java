@@ -17,12 +17,18 @@ import java.util.Objects;
 import static java.util.Objects.requireNonNull;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.inject.Inject;
+
+import org.opentcs.adapter.utils.IdUtils;
 import org.opentcs.common.LoopbackAdapterConstants;
+import org.opentcs.components.kernel.services.PlantModelService;
 import org.opentcs.customizations.kernel.KernelExecutor;
 import org.opentcs.data.ObjectPropConstants;
+import org.opentcs.data.cache.AreaCache;
 import org.opentcs.data.model.Vehicle;
 import org.opentcs.data.model.Vehicle.Orientation;
+import org.opentcs.data.notification.UserNotification;
 import org.opentcs.data.order.DriveOrder;
 import org.opentcs.data.order.Route.Step;
 import org.opentcs.drivers.vehicle.BasicVehicleCommAdapter;
@@ -104,6 +110,15 @@ public class LoopbackCommunicationAdapter
    */
   private boolean initialized;
 
+  /* --------------------------------- start ---------------------------------*/
+  // 管控区需要添加的变量
+  private final PlantModelService plantModelService;
+  private final AreaCache areaCache;
+  private final AtomicBoolean isNeedPassage = new AtomicBoolean(false);
+  private final AtomicBoolean isAllowPassage = new AtomicBoolean(false);
+  private String passageRequestId;
+  /* ---------------------------------- end ----------------------------------*/
+
   /**
    * Creates a new instance.
    *
@@ -116,7 +131,9 @@ public class LoopbackCommunicationAdapter
   public LoopbackCommunicationAdapter(LoopbackAdapterComponentsFactory componentsFactory,
                                       VirtualVehicleConfiguration configuration,
                                       @Assisted Vehicle vehicle,
-                                      @KernelExecutor ExecutorService kernelExecutor) {
+                                      @KernelExecutor ExecutorService kernelExecutor,
+                                      PlantModelService plantModelService,
+                                      AreaCache areaCache) {
     super(new LoopbackVehicleModel(vehicle),
           configuration.commandQueueCapacity(),
           1,
@@ -125,6 +142,8 @@ public class LoopbackCommunicationAdapter
     this.configuration = requireNonNull(configuration, "configuration");
     this.componentsFactory = requireNonNull(componentsFactory, "componentsFactory");
     this.kernelExecutor = requireNonNull(kernelExecutor, "kernelExecutor");
+    this.plantModelService = requireNonNull(plantModelService, "plantModelService");
+    this.areaCache = requireNonNull(areaCache, "areaCache");
   }
 
   @Override
@@ -220,6 +239,39 @@ public class LoopbackCommunicationAdapter
     return Arrays.asList(componentsFactory.createPanel(this));
   }
 
+  /* --------------------------------- start ---------------------------------*/
+  @Override
+  protected synchronized boolean canSendNextCommand() {
+    MovementCommand nextCommand = getCommandQueue().peek();
+    if (nextCommand == null) {
+      return false;
+    }
+    String currentPointName = getProcessModel().getVehiclePosition();
+    String nextPointName = nextCommand.getStep().getDestinationPoint().getName();
+    if (!areaCache.isAreaPoint(currentPointName) && areaCache.isAreaPoint(nextPointName)) {
+      if (!isNeedPassage.get()) {
+        String areaCode = areaCache.getAreaCode(nextPointName);
+        passageRequestId = IdUtils.fastSimpleUUID();
+        getProcessModel().publishUserNotification(new UserNotification(
+                getName(),
+                String.format("%s:in:%s:%s", getName(),
+                        areaCode,
+                        passageRequestId),
+                UserNotification.Level.PASSAGE));
+        LOG.debug("vehicle {} need area {} is passage", getName(), areaCode);
+      }
+      isNeedPassage.set(true);
+      if (isAllowPassage.get() && canSendNextCommandCheck()) {
+        isNeedPassage.set(false);
+        isAllowPassage.set(false);
+        return true;
+      }
+      return false;
+    }
+    return canSendNextCommandCheck();
+  }
+  /* ---------------------------------- end ----------------------------------*/
+
   @Override
   public synchronized void sendCommand(MovementCommand cmd) {
     requireNonNull(cmd, "cmd");
@@ -232,6 +284,16 @@ public class LoopbackCommunicationAdapter
 
   @Override
   public void processMessage(Object message) {
+
+    /* --------------------------------- start ---------------------------------*/
+    // 可以通过管控区的消息
+    if (message instanceof String && "pass:0".equals(message)) {
+      isAllowPassage.set(true);
+      LOG.debug("vehicle {} receive passage", getName());
+      return;
+    }
+    /* ---------------------------------- end ----------------------------------*/
+
     // Process LimitSpeeed message which might pause the vehicle.
     if (message instanceof SetSpeedMultiplier) {
       SetSpeedMultiplier lsMessage = (SetSpeedMultiplier) message;
@@ -302,8 +364,7 @@ public class LoopbackCommunicationAdapter
     return new ExplainedBoolean(canProcess, reason);
   }
 
-  @Override
-  protected synchronized boolean canSendNextCommand() {
+  protected synchronized boolean canSendNextCommandCheck() {
     return super.canSendNextCommand()
         && (!getProcessModel().isSingleStepModeEnabled() || singleStepExecutionAllowed);
   }
@@ -399,6 +460,24 @@ public class LoopbackCommunicationAdapter
             // and we shouldn't report anything back.
             if (sentCmd != null && sentCmd.equals(curCommand)) {
               // Let the vehicle manager know we've finished this command.
+
+              // 出管控区
+              String prePointName = curCommand.getStep().getSourcePoint().getName();
+              String nextPointName = curCommand.getStep().getDestinationPoint().getName();
+              if (areaCache.isAreaPoint(prePointName) && !areaCache.isAreaPoint(nextPointName)) {
+                String areaCode = areaCache.getAreaCode(prePointName);
+                getProcessModel().publishUserNotification(new UserNotification(
+                        getName(),
+                        String.format("%s:out:%s:%s",
+                                getName(),
+                                areaCode,
+                                passageRequestId),
+                        UserNotification.Level.PASSAGE
+                ));
+                LOG.debug("vehicle {} out passage {}", getName(), areaCode);
+              }
+
+
               getProcessModel().commandExecuted(curCommand);
               LoopbackCommunicationAdapter.this.notify();
             }

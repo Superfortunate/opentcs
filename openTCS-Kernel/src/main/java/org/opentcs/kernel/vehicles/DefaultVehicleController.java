@@ -307,6 +307,8 @@ public class DefaultVehicleController
       scheduler.claim(this, asResourceSequence(newOrder.getRoute().getSteps()));
 
       currentDriveOrder = newOrder;
+      // 同步 DriveOrder 信息到通信适配器
+      commAdapter.setCurrentDriveOrder(newOrder);
       lastCommandExecuted = null;
       vehicleService.updateVehicleRouteProgressIndex(vehicle.getReference(),
                                                      Vehicle.ROUTE_INDEX_DEFAULT);
@@ -344,6 +346,8 @@ public class DefaultVehicleController
 
       // Update the current drive order and future commands
       currentDriveOrder = newOrder;
+      // 同步 DriveOrder 信息到通信适配器
+      commAdapter.setCurrentDriveOrder(newOrder);
       // There is a new drive order, so discard all the future/scheduled commands of the old one.
       discardFutureCommands();
 
@@ -425,6 +429,8 @@ public class DefaultVehicleController
   public void clearDriveOrder() {
     synchronized (commAdapter) {
       currentDriveOrder = null;
+      // 同步 DriveOrder 信息到通信适配器
+      commAdapter.setCurrentDriveOrder(null);
 
       // Clear pending resource allocations. If they still arrive, we will
       // refuse them in allocationSuccessful().
@@ -928,7 +934,7 @@ public class DefaultVehicleController
   private MovementCommand findNextCommand() {
     MovementCommand nextCommand = commandsSent.stream()
         .skip(1)
-        .filter(cmd -> cmd != null)
+        .filter(Objects::nonNull)
         .findFirst()
         .orElse(null);
 

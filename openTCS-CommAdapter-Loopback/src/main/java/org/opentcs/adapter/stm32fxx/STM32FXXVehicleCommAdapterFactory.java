@@ -62,7 +62,7 @@ public class STM32FXXVehicleCommAdapterFactory implements VehicleCommAdapterFact
             return null;
         }
         // return componentsFactory.createVehicleCommAdapterInstance(vehicle);
-        if (vehicle.getProperties().containsKey("4G")) {
+        if (vehicle.getProperties().getOrDefault("link", "1").equals("1")) {
             return componentsFactory.createSTM32FXX4GCommAdapterInstance(vehicle);
         } else {
             return componentsFactory.createSTM32FXXWifiCommAdapterInstance(vehicle);

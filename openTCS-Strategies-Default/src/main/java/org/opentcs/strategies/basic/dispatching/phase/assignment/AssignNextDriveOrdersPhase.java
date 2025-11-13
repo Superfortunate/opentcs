@@ -107,12 +107,13 @@ public class AssignNextDriveOrdersPhase
   }
 
   private void checkForNextDriveOrder(Vehicle vehicle) {
-    LOG.debug("Vehicle '{}' finished a drive order.", vehicle.getName());
+    TransportOrder vehicleOrder = transportOrderService.fetchObject(TransportOrder.class,
+    vehicle.getTransportOrder());
+    LOG.debug("('{}') Vehicle '{}' finished a drive order.", vehicleOrder.getName(), vehicle.getName());
     // The vehicle is processing a transport order and has finished a drive order.
     // See if there's another drive order to be processed.
     transportOrderService.updateTransportOrderNextDriveOrder(vehicle.getTransportOrder());
-    TransportOrder vehicleOrder = transportOrderService.fetchObject(TransportOrder.class,
-                                                                    vehicle.getTransportOrder());
+
     if (vehicleOrder.getCurrentDriveOrder() == null) {
       LOG.debug("Vehicle '{}' finished transport order '{}'",
                 vehicle.getName(),
@@ -129,7 +130,7 @@ public class AssignNextDriveOrdersPhase
       transportOrderUtil.markNewDispatchableOrders();
     }
     else {
-      LOG.debug("Assigning next drive order to vehicle '{}'...", vehicle.getName());
+      LOG.debug("('{}') Assigning next drive order to vehicle '{}'", vehicleOrder.getName(), vehicle.getName());
       // Get the next drive order to be processed.
       DriveOrder currentDriveOrder = vehicleOrder.getCurrentDriveOrder();
       if (transportOrderUtil.mustAssign(currentDriveOrder, vehicle)) {

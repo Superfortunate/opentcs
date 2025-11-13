@@ -7,15 +7,17 @@
  */
 package org.opentcs.adapter;
 
+import com.google.inject.Singleton;
 import com.google.inject.assistedinject.FactoryModuleBuilder;
+import org.opentcs.adapter.charge.ChargeAdapterComponentsFactory;
+import org.opentcs.adapter.charge.ChargeCommAdapterFactory;
+import org.opentcs.adapter.common.ResourceCache;
 import org.opentcs.adapter.virtualvehicle.LoopbackAdapterComponentsFactory;
 import org.opentcs.adapter.virtualvehicle.LoopbackCommunicationAdapterFactory;
 import org.opentcs.adapter.virtualvehicle.VirtualVehicleConfiguration;
 import org.opentcs.customizations.kernel.KernelInjectionModule;
 import org.opentcs.adapter.example.ExampleAdapterComponentsFactory;
 import org.opentcs.adapter.example.ExampleVehicleCommAdapterFactory;
-import org.opentcs.adapter.stm32fxx.STM32FXXAdapterComponentsFactory;
-import org.opentcs.adapter.stm32fxx.STM32FXXVehicleCommAdapterFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -38,23 +40,26 @@ public class AllCommAdapterInjectModule
                 = getConfigBindingProvider().get(VirtualVehicleConfiguration.PREFIX,
                 VirtualVehicleConfiguration.class);
 
-        if (configuration.enable()) {
-            LOG.info("virtual vehicle driver adapter enable by configuration.");
-            bind(VirtualVehicleConfiguration.class)
-                    .toInstance(configuration);
-
-            install(new FactoryModuleBuilder().build(LoopbackAdapterComponentsFactory.class));
-            vehicleCommAdaptersBinder().addBinding().to(LoopbackCommunicationAdapterFactory.class);
-        }
+        // if (configuration.enable()) {
+        //     LOG.info("virtual vehicle driver adapter enable by configuration.");
+        //     bind(VirtualVehicleConfiguration.class)
+        //             .toInstance(configuration);
+        //
+        //     install(new FactoryModuleBuilder().build(LoopbackAdapterComponentsFactory.class));
+        //     vehicleCommAdaptersBinder().addBinding().to(LoopbackCommunicationAdapterFactory.class);
+        // }
 
         // LOG.info("real vehicle driver adapter enable by configuration.");
         // install(new FactoryModuleBuilder().build(STM32FXXAdapterComponentsFactory.class));
         // vehicleCommAdaptersBinder().addBinding().to(STM32FXXVehicleCommAdapterFactory.class);
+
+        // bind(ResourceCache.class).in(Singleton.class);
         //
-        // install(new FactoryModuleBuilder().build(ExampleAdapterComponentsFactory.class));
-        // vehicleCommAdaptersBinder().addBinding().to(ExampleVehicleCommAdapterFactory.class);
+        install(new FactoryModuleBuilder().build(ExampleAdapterComponentsFactory.class));
+        vehicleCommAdaptersBinder().addBinding().to(ExampleVehicleCommAdapterFactory.class);
 
-
+        // install(new FactoryModuleBuilder().build(ChargeAdapterComponentsFactory.class));
+        // vehicleCommAdaptersBinder().addBinding().to(ChargeCommAdapterFactory.class);
     }
 
 }

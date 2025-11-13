@@ -10,23 +10,24 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.inject.Inject;
 
+import static java.util.Objects.requireNonNull;
+
 /**
  * @author jos
  * @date 2022/10/8 11:07:41
- * @description 充电车相关类的工厂类
+ * @description 充电车适配器相关类的工厂类
  */
 
-public class ChargeVehicleCommAdapterFactory implements VehicleCommAdapterFactory {
+public class ChargeCommAdapterFactory implements VehicleCommAdapterFactory {
 
-    private static final Logger LOG =
-            LoggerFactory.getLogger(ChargeVehicleCommAdapterFactory.class);
+    private static final Logger LOG = LoggerFactory.getLogger(ChargeCommAdapterFactory.class);
 
     private final ChargeAdapterComponentsFactory componentsFactory;
 
     private boolean initialized;
 
     @Inject
-    public ChargeVehicleCommAdapterFactory(ChargeAdapterComponentsFactory componentsFactory) {
+    public ChargeCommAdapterFactory(ChargeAdapterComponentsFactory componentsFactory) {
         this.componentsFactory = componentsFactory;
     }
 
@@ -53,12 +54,17 @@ public class ChargeVehicleCommAdapterFactory implements VehicleCommAdapterFactor
 
     @Override
     public boolean providesAdapterFor(@Nonnull Vehicle vehicle) {
-        return false;
+        return true;
     }
 
     @Nullable
     @Override
     public VehicleCommAdapter getAdapterFor(@Nonnull Vehicle vehicle) {
-        return null;
+        requireNonNull(vehicle, "vehicle");
+        if (!providesAdapterFor(vehicle)) {
+            return null;
+        }
+        LOG.debug("ChargeCommAdapterFactory create a instance {}", vehicle.getName());
+        return componentsFactory.createChargeCommAdapterInstance(vehicle);
     }
 }

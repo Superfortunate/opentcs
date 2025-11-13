@@ -50,6 +50,10 @@ public class ExampleWifiCommAdapter implements
                                    PropertyChangeListener,
                                    VehicleListener {
     private static final Logger LOG = LoggerFactory.getLogger(ExampleWifiCommAdapter.class);
+    private static final Integer RECEIVE_COMMAND_QUEUE_CAPACITY = 8;
+    private static final Integer SENT_COMMAND_QUEUE_CAPACITY = 16;
+    private static final Integer ADAPTER_COMMAND_QUEUE_CAPACITY = 16;
+    private static final Integer RECEIVE_RESPONSE_QUEUE_CAPACITY = 16;
     private final ClientChannelManager channelManager;
     private final PlantModelService plantModelService;
     private final ScheduledThreadPoolExecutor kernelExecutor;
@@ -90,10 +94,10 @@ public class ExampleWifiCommAdapter implements
         if (isInitialized()) {
             return;
         }
-        this.receiveCommandQueue = new LinkedBlockingQueue<>(128);
-        this.sentCommandQueue = new LinkedBlockingQueue<>(128);
-        this.adapterCommandQueue = new LinkedBlockingQueue<>(16);
-        this.receiveResponseQueue = new LinkedBlockingQueue<>(16);
+        this.receiveCommandQueue = new LinkedBlockingQueue<>(RECEIVE_COMMAND_QUEUE_CAPACITY);
+        this.sentCommandQueue = new LinkedBlockingQueue<>(SENT_COMMAND_QUEUE_CAPACITY);
+        this.adapterCommandQueue = new LinkedBlockingQueue<>(ADAPTER_COMMAND_QUEUE_CAPACITY);
+        this.receiveResponseQueue = new LinkedBlockingQueue<>(RECEIVE_RESPONSE_QUEUE_CAPACITY);
         initialized = true;
     }
 
@@ -121,41 +125,40 @@ public class ExampleWifiCommAdapter implements
 
     @Override
     public synchronized void enable() {
-        if (!enabled.compareAndSet(false, true)) {
-            return;
+        if (enabled.compareAndSet(false, true)) {
+            this.isConnected.set(false);
+            if (vehicle.getCurrentPosition() != null) {
+                getProcessModel().setVehiclePosition(vehicle.getCurrentPosition().getName());
+            }
+            getProcessModel().setCommAdapterEnabled(true);
+            getProcessModel().setVehicleState(Vehicle.State.OFFLINE);
+            getProcessModel().setCommAdapterConnected(false);
+            channelManager.register(vehicle.getName(),
+                    this,
+                    getProcessModel().getIp(),
+                    getProcessModel().getPort());
+            this.cyclicTaskFuture = kernelExecutor.scheduleWithFixedDelay(new AdapterCyclicTask(),
+                    200,
+                    1000,
+                    TimeUnit.MILLISECONDS);
+            LOG.info("vehicle {} is enabled", vehicle.getName());
         }
-        this.isConnected.set(false);
-        if (vehicle.getCurrentPosition() != null) {
-            getProcessModel().setVehiclePosition(vehicle.getCurrentPosition().getName());
-        }
-        getProcessModel().setCommAdapterEnabled(true);
-        getProcessModel().setVehicleState(Vehicle.State.OFFLINE);
-        getProcessModel().setCommAdapterConnected(false);
-        channelManager.register(vehicle.getName(),
-                this,
-                getProcessModel().getIp(),
-                getProcessModel().getPort());
-        this.cyclicTaskFuture = kernelExecutor.scheduleWithFixedDelay(new AdapterCyclicTask(),
-                200,
-                1000,
-                TimeUnit.MILLISECONDS);
-        LOG.info("vehicle {} is enabled", vehicle.getName());
+
     }
 
     @Override
     public synchronized void disable() {
-        if (!enabled.compareAndSet(true,false)) {
-            return;
+        if (enabled.compareAndSet(true,false)) {
+            // TODO 去除线程池里的线程
+            this.cyclicTaskFuture.cancel(false);
+            this.cyclicTaskFuture = null;
+            channelManager.unregister(vehicle.getName());
+            getProcessModel().setVehicleState(Vehicle.State.UNKNOWN);
+            getProcessModel().setCommAdapterConnected(false);
+            getProcessModel().setCommAdapterEnabled(false);
+            this.isConnected.set(false);
+            LOG.info("vehicle {} is disabled", vehicle.getName());
         }
-        // TODO 去除线程池里的线程
-        this.cyclicTaskFuture.cancel(false);
-        this.cyclicTaskFuture = null;
-        channelManager.unregister(vehicle.getName());
-        getProcessModel().setVehicleState(Vehicle.State.UNKNOWN);
-        getProcessModel().setCommAdapterConnected(false);
-        getProcessModel().setCommAdapterEnabled(false);
-        this.isConnected.set(false);
-        LOG.info("vehicle {} is disabled", vehicle.getName());
     }
 
     @Override
@@ -177,7 +180,7 @@ public class ExampleWifiCommAdapter implements
 
     @Override
     public int getCommandQueueCapacity() {
-        return this.receiveCommandQueue.remainingCapacity();
+        return RECEIVE_COMMAND_QUEUE_CAPACITY;
     }
 
     @Nonnull
@@ -188,7 +191,7 @@ public class ExampleWifiCommAdapter implements
 
     @Override
     public int getSentQueueCapacity() {
-        return this.sentCommandQueue.remainingCapacity();
+        return SENT_COMMAND_QUEUE_CAPACITY;
     }
 
     @Nonnull
@@ -206,6 +209,7 @@ public class ExampleWifiCommAdapter implements
     public synchronized boolean enqueueCommand(@Nonnull MovementCommand newCommand) {
         try {
             if (this.receiveCommandQueue.offer(newCommand)) {
+                LOG.debug("vehicle {} enqueue command {}", vehicle.getName(), newCommand.toString());
                 getProcessModel().commandEnqueued(newCommand);
                 return true;
             }
@@ -234,7 +238,7 @@ public class ExampleWifiCommAdapter implements
     }
 
     @Override
-    public DriveOrder getCurrentDriveOrder() {
+    public synchronized DriveOrder getCurrentDriveOrder() {
         return this.driveOrder;
     }
 
@@ -244,7 +248,7 @@ public class ExampleWifiCommAdapter implements
     }
 
     @Override
-    public void abortCurrentDriveOrder() {
+    public synchronized void abortCurrentDriveOrder() {
         this.driveOrder = null;
     }
 
@@ -273,6 +277,7 @@ public class ExampleWifiCommAdapter implements
 
     @Override
     public void receivedResponse(Response response) {
+        requireNonNull(response, "response");
         if (lastReceiveResponse != null &&
                 Arrays.equals(lastReceiveResponse.getRawContent(), response.getRawContent())) {
             return;
@@ -302,13 +307,17 @@ public class ExampleWifiCommAdapter implements
 
         @Override
         public void run() {
-            try {
 
-                isNeedFree = false;
+            isNeedFree = false;
+
+            try {
 
                 handleReceiveResponse();
 
                 handleSendFreePoints();
+
+                // 发送心跳包
+                channelManager.sendTelegramWithoutFuture(getProcessModel().getName(), new HeartBeatRequest());
 
                 handleAdapterCommand();
 

@@ -89,7 +89,6 @@ public class Example4GCommAdapter implements
 
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
-
     }
 
     @Override
@@ -237,11 +236,12 @@ public class Example4GCommAdapter implements
         if (messageStr.isEmpty()) {
             return;
         }
+        LOG.debug("vehicle {} receive message [{}]", vehicle.getName(), messageStr);
         String[] strArrays = messageStr.split(":");
         if (strArrays.length == 2 && "setPosition".equals(strArrays[0])) {
             Point point = plantModelService.fetchObject(Point.class, strArrays[1]);
             adapterCommandQueue.offer(new SetVehiclePositionCommand(vehicle, point));
-        } else if ("operation".equals(strArrays[0]) && strArrays.length == 2) {
+        } else if ("operation".equals(strArrays[0]) && strArrays.length == 2) { // 远程操作车辆
             adapterCommandQueue.offer(new RemoteControlCommand(strArrays[1]));
         }
     }
@@ -295,6 +295,7 @@ public class Example4GCommAdapter implements
             return;
         }
         try {
+            LOG.debug("receive response {}", response.getRawContent());
             this.receiveResponseQueue.offer(response);
             lastReceiveResponse = response;
         } catch (Exception ignore) {
@@ -342,6 +343,9 @@ public class Example4GCommAdapter implements
 
             isNeedFree = false;
 
+            // 没有确认按钮的车辆，设置
+            isSwitchConfirm = true;
+
             try {
                 // 处理接收到的车辆通讯的信息
                 handleReceiveResponse();
@@ -364,7 +368,14 @@ public class Example4GCommAdapter implements
                 sendOrderCommand();
 
             } catch (Exception e) {
-                e.printStackTrace();
+                StringBuffer sb = new StringBuffer();
+                for (StackTraceElement stackTraceElement : e.getStackTrace()) { // 打印异常的信息
+                    sb.append(stackTraceElement.toString()).append('\n');
+                }
+                LOG.debug("vehicle {} failed with {}:\n {}",
+                        vehicle.getName(),
+                        e.getClass().getSimpleName(),
+                        sb);
             }
 
         }
@@ -501,7 +512,14 @@ public class Example4GCommAdapter implements
             LOG.debug("vehicle {} has sent free points info finished", vehicle.getName());
         }
 
-        // 给车辆发送下达的命令信息
+        /**
+         * 处理适配器命令队列中的所有命令，并将其转换为具体的车辆操作请求发送给车辆。
+         * 支持的命令类型包括：
+         * - WithdrawOrderCommand：撤销当前订单/任务
+         * - SetVehiclePositionCommand：设置车辆当前位置（仅在无任务时允许）
+         * - RemoteControlCommand：远程操作车辆
+         * 其他未知命令会被记录警告日志。
+         */
         private void sendAdapterCommandsToVehicle() {
             while (!adapterCommandQueue.isEmpty()) {
                 AdapterCommand executeCommand = adapterCommandQueue.poll();
@@ -509,23 +527,34 @@ public class Example4GCommAdapter implements
                     isSwitchConfirm = false;
                     isContinuousTask = false;
                     Response response = sendRequest(new WithdrawOrderRequest());
-                    LOG.debug("vehicle {} withdraw order result {}", vehicle.getName(),
-                            Objects.nonNull(response));
+                    // 如果driveOrder不为空，则打印订单号
+                    if (driveOrder != null && driveOrder.getTransportOrder() != null) {
+                        LOG.debug("vehicle {} withdraw order [{}] result {}",
+                                vehicle.getName(),
+                                driveOrder.getTransportOrder().getName(),
+                                Objects.nonNull(response));
+                    } else {
+                        LOG.debug("vehicle {} withdraw order result {}, driveOrder has been cleared without an order number ", vehicle.getName(), Objects.nonNull(response));
+                    }
                 } else if (executeCommand instanceof SetVehiclePositionCommand) { // 设置车辆位置
                     // 有执行的订单时，不允许设置位置
                     if (!sentCommandQueue.isEmpty() || !receiveCommandQueue.isEmpty()) {
-                        LOG.warn("can't set vehicle {} position while it execute task",
+                        LOG.warn("can't set position vehicle {} while it executing task",
                                 vehicle.getName());
                         continue;
                     }
                     Point point = ((SetVehiclePositionCommand) executeCommand).getPoint();
-                    Response response = sendRequest(new SetVehiclePositionRequest(point));
-                    LOG.debug("set vehicle {} to position {}, and result is {}",
-                            vehicle.getName(),
-                            point.getName(),
-                            Objects.nonNull(response));
-                    getProcessModel().setVehiclePosition(
-                            Objects.nonNull(response) ? point.getName() : null);
+                    LOG.debug("set vehicle {} to position {}", vehicle.getName(), point.getName());
+                    channelManager.sendDelayTelegramWithoutFuture(
+                            getProcessModel().getAuthKey(),
+                            new SetVehiclePositionRequest(point));
+                    // Response response = sendRequest(new SetVehiclePositionRequest(point));
+                    // LOG.debug("set vehicle {} to position {}, and result is {}",
+                    //         vehicle.getName(),
+                    //         point.getName(),
+                    //         Objects.nonNull(response));
+                    // getProcessModel().setVehiclePosition(
+                    //         Objects.nonNull(response) ? point.getName() : null);
                 } else if (executeCommand instanceof RemoteControlCommand) {
                     String operationStr = ((RemoteControlCommand) executeCommand).getOperationStr();
                     channelManager.sendDelayTelegramWithoutFuture(
@@ -542,14 +571,17 @@ public class Example4GCommAdapter implements
         private void sendOrderCommand() {
             if (receiveCommandQueue.isEmpty()               //是否有任务
                     || !isSwitchConfirm                     // 是否按确认开关
-                    || !sentCommandQueue.isEmpty()) {       // 是否上次的发送订单没执行完
+                    || !sentCommandQueue.isEmpty()          // 是否上次的发送订单没执行完
+                    || !Vehicle.State.IDLE.equals(getProcessModel().getVehicleState())) { // 是否空闲
                 LOG.debug("receiveCommandQueue empty is {}," +
                                 " sentCommandQueue empty is {}," +
                                 " isSwitchConfirm is {}," +
+                                " current vehicle state is {}," +
                                 " can't send order to vehicle {}",
                         receiveCommandQueue.isEmpty(),
                         sentCommandQueue.isEmpty(),
                         isSwitchConfirm,
+                        getProcessModel().getVehicleState(),
                         vehicle.getName());
                 return;
             }
@@ -578,6 +610,10 @@ public class Example4GCommAdapter implements
                                 UserNotification.Level.IMPORTANT));
                         return;
                     }
+                    String orderName = (driveOrder != null && driveOrder.getTransportOrder() != null)
+                            ? driveOrder.getTransportOrder().getName()
+                            : "unknown";
+                    LOG.info("will be send step to vehicle {}, order [{}]", vehicle.getName(), orderName);
                     sentCommandQueue.add(cmd);
                     getProcessModel().commandSent(cmd);
                 }
@@ -585,11 +621,21 @@ public class Example4GCommAdapter implements
                 isPauseSendStep = receiveCommandQueue.isEmpty() || sentCommandQueue.remainingCapacity() <= 0;
 
                 if (isPauseSendStep) {
+                    if (sentCommandQueue.isEmpty()) { // 如果没有任务发送成功的订单，则不用发确认
+                        continue;
+                    }
                     SendStepCheckResponse checkResponse =
                             (SendStepCheckResponse) sendRequest(new SendStepCheckRequest(isContinuousTask));
                     synchronized (Example4GCommAdapter.this) {
                         if (checkResponse == null || checkResponse.getStepNum() != sentCommandQueue.size()) {
-                            LOG.error("vehicle {} send step check error", vehicle.getName());
+                            String orderName = (driveOrder != null && driveOrder.getTransportOrder() != null)
+                                ? driveOrder.getTransportOrder().getName()
+                                : "unknown";
+                            if(checkResponse == null){
+                                LOG.error("vehicle {} not response step, order [{}]", vehicle.getName(), orderName);
+                            }else {
+                                LOG.error("vehicle {} Respond to order step numbers error, order [{}]", vehicle.getName(), orderName);
+                            }
                             adapterCommandQueue.offer(new WithdrawOrderCommand());
                             getProcessModel().commandFailed(cmd);
                             getProcessModel().publishUserNotification(new UserNotification(
@@ -621,7 +667,7 @@ public class Example4GCommAdapter implements
                     Thread.sleep(50);
                     Future<Object> future = channelManager.sendTelegram(getProcessModel().getAuthKey(), request);
                     if (future != null) {
-                        Object result = future.get(4, TimeUnit.SECONDS);
+                        Object result = future.get(8, TimeUnit.SECONDS);
                         if (future.isDone() && (result instanceof Response)) {
                             Response tempResponse = (Response) result;
                             if (tempResponse.isCorrectResponse() && tempResponse.requestEquals(request)) {
@@ -642,7 +688,7 @@ public class Example4GCommAdapter implements
                             vehicle.getName(),
                             request.getRawContent(),
                             e.getClass().getSimpleName(),
-                            sb.toString());
+                            sb);
                 }
             }
             return null;

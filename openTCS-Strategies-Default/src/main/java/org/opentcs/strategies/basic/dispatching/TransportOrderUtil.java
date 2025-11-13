@@ -133,6 +133,7 @@ public class TransportOrderUtil
     }
     // Check if any transport order referenced as a an explicit dependency
     // (really still exists and) is not finished.
+    // 检查任何作为显式依赖的运输订单是否存在且未完成。
     if (order.getDependencies().stream()
         .map(depRef -> transportOrderService.fetchObject(TransportOrder.class, depRef))
         .anyMatch(dep -> dep != null && !dep.hasState(TransportOrder.State.FINISHED))) {
@@ -141,6 +142,7 @@ public class TransportOrderUtil
 
     // Check if the transport order is part of an order sequence and if yes,
     // if it's the next unfinished order in the sequence.
+    // 检查运输订单是否是订单序列的一部分，如果是，则检查它是否是下一个未完成的订单。
     if (order.getWrappingSequence() != null) {
       OrderSequence seq = transportOrderService.fetchObject(OrderSequence.class,
                                                             order.getWrappingSequence());
@@ -398,6 +400,7 @@ public class TransportOrderUtil
         = vehicleControllerPool.getVehicleController(vehicle.getName());
 
     if (immediateAbort) {
+      // 立即中止运输订单
       LOG.info("{}: Immediate abort of transport order {}...",
                vehicle.getName(),
                order.getName());

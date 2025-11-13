@@ -412,9 +412,6 @@ public interface LocalKernel
 
   /**
    * Sets a transport order's state.
-   * Note that transport order states are intended to be manipulated by the
-   * dispatcher only. Calling this method from any other parts of the kernel may
-   * result in undefined behaviour.
    *
    * @param ref A reference to the transport order to be modified.
    * @param newState The transport order's new state.
